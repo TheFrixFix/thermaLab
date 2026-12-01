@@ -5,7 +5,7 @@ import '../t2s/flat_field.dart';
 import '../t2s/shutter_correction.dart';
 import '../t2s/t2s_frame.dart';
 import '../t2s/temperature_model.dart';
-import 'auto_range.dart';
+import 'display_agc.dart';
 
 enum DisplaySource { temperature, correctedCounts, rawCounts }
 
@@ -81,7 +81,7 @@ class FrameProcessor {
   double? _lastTime;
 
   /// The colour scale over time and the calmed readouts.
-  final AutoRange autoRange = AutoRange();
+  final DisplayAgc displayAgc = DisplayAgc();
   final Readout _minReadout = Readout();
   final Readout _maxReadout = Readout();
   final Readout _centerReadout = Readout();
@@ -133,7 +133,7 @@ class FrameProcessor {
     table = null;
     stats = null;
     _lastTime = null;
-    autoRange.reset();
+    displayAgc.reset();
     for (final Readout r in <Readout>[
       _minReadout,
       _maxReadout,
@@ -150,7 +150,7 @@ class FrameProcessor {
   /// colour them by temperature over [scaleLow]..[scaleHigh] (else by
   /// counts, auto-ranged).
   ///
-  /// [smoothing] decides how the scale and the readouts follow the scene;
+  /// [agc] decides how the scale and the readouts follow the scene;
   /// [spots] are extra readouts (measurement points by id) that get the
   /// same filter, see [spotTemps].
   ({Uint16List shown, bool byTemperature}) process(
@@ -163,7 +163,7 @@ class FrameProcessor {
     required (int, int)? point,
     required DisplaySource displaySource,
     required ScaleOptions scale,
-    AutoRangeParams smoothing = AutoRangeParams.legacy,
+    AgcParams agc = AgcParams.legacy,
     Map<int, (int, int)> spots = const <int, (int, int)>{},
   }) {
     final double now = _clock();
@@ -230,15 +230,15 @@ class FrameProcessor {
     final double std = math.sqrt(math.max(0, sumSq / n - mean * mean));
 
     // Robust display range: low/high percentiles of the counts.
-    final int lowCount = percentile(histogram, n, smoothing.lowPercentile);
-    final int highCount = percentile(histogram, n, smoothing.highPercentile);
+    final int lowCount = percentile(histogram, n, agc.lowPercentile);
+    final int highCount = percentile(histogram, n, agc.highPercentile);
 
     // Hottest/coldest reading: single pixel or 3x3 mean.
     int hotI = maxI;
     int coldI = minI;
     int hotCount = maxC;
     int coldCount = minC;
-    if (smoothing.extremes == ExtremeSource.box3) {
+    if (agc.extremes == ExtremeSource.box3) {
       final b = boxExtremes(counts, f.width, f.height);
       hotI = b.maxIndex;
       coldI = b.minIndex;
@@ -263,22 +263,22 @@ class FrameProcessor {
     if (scale.fixedScale && scale.fixedMax > scale.fixedMin) {
       low = scale.fixedMin;
       high = scale.fixedMax;
-      autoRange.reset();
+      displayAgc.reset();
     } else {
-      final bool byExtremes = smoothing.source == RangeSource.extremes;
+      final bool byExtremes = agc.source == RangeSource.extremes;
       final double targetLow = byExtremes ? rawMinTemp : t.lookup(lowCount);
       final double targetHigh = byExtremes ? rawMaxTemp : t.lookup(highCount);
       if (targetLow.isNaN || targetHigh.isNaN) {
         // Keep the last scale; without one, let NaN show as before.
-        (low, high) = autoRange.initialised
-            ? (autoRange.low, autoRange.high)
+        (low, high) = displayAgc.initialised
+            ? (displayAgc.low, displayAgc.high)
             : (targetLow, targetHigh);
       } else {
-        (low, high) = autoRange.update(
+        (low, high) = displayAgc.update(
           targetLow,
           targetHigh,
           dt,
-          smoothing,
+          agc,
           minSpan: scale.minSpan,
         );
       }
@@ -287,7 +287,7 @@ class FrameProcessor {
     scaleHigh = high;
     _trackExtremes(counts, f.width, t, hotI, coldI);
 
-    double calm(Readout r, double x) => r.update(x, dt, smoothing);
+    double calm(Readout r, double x) => r.update(x, dt, agc);
     spotTemps.clear();
     _spotReadouts.removeWhere((int id, _) => !spots.containsKey(id));
     spots.forEach((int id, (int, int) at) {

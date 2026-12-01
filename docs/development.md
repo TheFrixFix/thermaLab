@@ -63,11 +63,11 @@ The app logs to logcat with the prefixes `[probe]`, `[capture]` and
 shutter temperatures and the centre reading. *Diagnostics → Export* shares a
 raw frame, the shutter reference and a JSON report with all metadata.
 
-## Tuning the scale smoothing (temporary)
+## Tuning the display AGC (temporary)
 
 The sliders button on the main screen opens a panel with every parameter of
-`AutoRangeParams`, applied live and remembered across restarts. Presets
-give starting points; "Old" is the behaviour before smoothing.
+`AgcParams`, applied live and remembered across restarts. Presets
+give starting points; "Old" is the behaviour before the display AGC.
 
 For Tiny1-C cameras the panel compares with the camera's own gain control,
 which is in the picture half of every frame: "Show the camera's own picture"

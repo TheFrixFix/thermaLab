@@ -22,7 +22,7 @@ import 'measure_point.dart';
 import 'native_agc.dart';
 import 'probe_state.dart';
 import 'shutter_control.dart';
-import 'smoothing_lab.dart';
+import 'agc_lab.dart';
 import 'snapshot_export.dart';
 import 'view_settings.dart';
 
@@ -97,9 +97,9 @@ class ProbeController extends ChangeNotifier {
   /// User measurement points in sensor coordinates.
   final MeasurePoints _points = MeasurePoints();
 
-  /// Temporary: tuning of the scale and readout smoothing, see
-  /// `lib/app/smoothing_panel.dart`.
-  late final SmoothingLab lab = SmoothingLab(notify: notifyListeners);
+  /// Temporary: tuning of the display AGC (colour scale and readouts), see
+  /// `lib/app/agc_panel.dart`.
+  late final AgcLab lab = AgcLab(notify: notifyListeners);
 
   // ---------------------------------------------------------------------
   // Own state
@@ -422,7 +422,7 @@ class ProbeController extends ChangeNotifier {
       point: point,
       displaySource: displaySource,
       scale: _view.scale,
-      smoothing: lab.params,
+      agc: lab.params,
       spots: <int, (int, int)>{
         for (final MeasurePoint p in _points.points) p.id: (p.x, p.y),
       },

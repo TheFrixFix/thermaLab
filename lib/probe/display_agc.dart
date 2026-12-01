@@ -35,7 +35,7 @@ enum ScaleMotion {
 enum ReadoutFilter {
   none,
 
-  /// First-order low-pass with time constant [AutoRangeParams.readoutTau].
+  /// First-order low-pass with time constant [AgcParams.readoutTau].
   ema,
 
   /// One-euro filter: heavy smoothing while the value is steady, little lag
@@ -43,11 +43,12 @@ enum ReadoutFilter {
   oneEuro,
 }
 
-/// Every knob of the automatic colour scale and the readout smoothing.
+/// Every knob of the display AGC: the automatic colour scale and the
+/// readout filters.
 /// Times are seconds, temperatures °C, so the behaviour does not depend on
 /// the frame rate.
-class AutoRangeParams {
-  const AutoRangeParams({
+class AgcParams {
+  const AgcParams({
     this.source = RangeSource.extremes,
     this.lowPercentile = 0.005,
     this.highPercentile = 0.995,
@@ -65,9 +66,9 @@ class AutoRangeParams {
     this.beta = 0.3,
   });
 
-  /// The behaviour before smoothing existed: percentile scale without
+  /// The behaviour before the display AGC existed: percentile scale without
   /// headroom, re-chosen every frame, unfiltered single-pixel readouts.
-  static const AutoRangeParams legacy = AutoRangeParams(
+  static const AgcParams legacy = AgcParams(
     source: RangeSource.percentile,
     extremes: ExtremeSource.pixel,
     headroomFraction: 0,
@@ -114,7 +115,7 @@ class AutoRangeParams {
   /// One-euro: how much the cutoff rises per °C/s of change.
   final double beta;
 
-  AutoRangeParams copyWith({
+  AgcParams copyWith({
     RangeSource? source,
     double? lowPercentile,
     double? highPercentile,
@@ -130,7 +131,7 @@ class AutoRangeParams {
     double? readoutTau,
     double? minCutoff,
     double? beta,
-  }) => AutoRangeParams(
+  }) => AgcParams(
     source: source ?? this.source,
     lowPercentile: lowPercentile ?? this.lowPercentile,
     highPercentile: highPercentile ?? this.highPercentile,
@@ -166,13 +167,13 @@ class AutoRangeParams {
     'beta': beta,
   };
 
-  factory AutoRangeParams.fromJson(Map<String, dynamic> j) {
-    const AutoRangeParams d = AutoRangeParams();
+  factory AgcParams.fromJson(Map<String, dynamic> j) {
+    const AgcParams d = AgcParams();
     T pick<T extends Enum>(List<T> values, Object? name, T fallback) =>
         values.where((T v) => v.name == name).firstOrNull ?? fallback;
     double number(String k, double fallback) =>
         (j[k] as num?)?.toDouble() ?? fallback;
-    return AutoRangeParams(
+    return AgcParams(
       source: pick(RangeSource.values, j['source'], d.source),
       lowPercentile: number('lowPercentile', d.lowPercentile),
       highPercentile: number('highPercentile', d.highPercentile),
@@ -195,7 +196,7 @@ class AutoRangeParams {
 /// Smooths the automatic colour scale over time. Each end follows its
 /// per-frame target on its own, faster outwards than inwards by default,
 /// like a camera's automatic gain control.
-class AutoRange {
+class DisplayAgc {
   final _End _low = _End(outwards: -1);
   final _End _high = _End(outwards: 1);
 
@@ -214,7 +215,7 @@ class AutoRange {
     double targetLow,
     double targetHigh,
     double dt,
-    AutoRangeParams p, {
+    AgcParams p, {
     double minSpan = 0,
   }) {
     if (targetLow > targetHigh) {
@@ -251,7 +252,7 @@ class _End {
   }
 
   /// [target] includes headroom, [reading] is the bare value it came from.
-  void step(double target, double reading, double dt, AutoRangeParams p) {
+  void step(double target, double reading, double dt, AgcParams p) {
     final double? v = value;
     if (v == null || p.motion == ScaleMotion.none || dt <= 0) {
       value = target;
@@ -316,7 +317,7 @@ class Readout {
     _derivative = 0;
   }
 
-  double update(double x, double dt, AutoRangeParams p) {
+  double update(double x, double dt, AgcParams p) {
     final double? prev = _value;
     if (x.isNaN || prev == null || prev.isNaN || dt <= 0) {
       _value = x;

@@ -4,21 +4,21 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'auto_range.dart';
+import 'display_agc.dart';
 import 'native_agc.dart';
 
-/// Temporary development state for tuning the colour scale and readout
-/// smoothing: the parameters (persisted), the camera's own picture as a
+/// Temporary development state for tuning the display AGC (colour scale and
+/// readouts): the parameters (persisted), the camera's own picture as a
 /// baseline and the recorder for step tests. Remove once the behaviour is
-/// settled and the chosen parameters are fixed in [AutoRangeParams].
-class SmoothingLab {
-  SmoothingLab({required this.notify});
+/// settled and the chosen parameters are fixed in [AgcParams].
+class AgcLab {
+  AgcLab({required this.notify});
 
   final void Function() notify;
 
-  static const String _prefsKey = 'devAutoRange';
+  static const String _prefsKey = 'devDisplayAgc';
 
-  AutoRangeParams params = const AutoRangeParams();
+  AgcParams params = const AgcParams();
 
   /// Show the camera's own (Tiny1-C) picture instead of the app's.
   bool showNativePicture = false;
@@ -37,15 +37,15 @@ class SmoothingLab {
     final String? json = prefs.getString(_prefsKey);
     if (json == null) return;
     try {
-      params = AutoRangeParams.fromJson(
+      params = AgcParams.fromJson(
         jsonDecode(json) as Map<String, dynamic>,
       );
     } catch (_) {
-      params = const AutoRangeParams();
+      params = const AgcParams();
     }
   }
 
-  Future<void> setParams(AutoRangeParams p) async {
+  Future<void> setParams(AgcParams p) async {
     params = p;
     notify();
     final SharedPreferences prefs = await SharedPreferences.getInstance();

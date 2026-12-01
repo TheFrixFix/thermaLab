@@ -1,9 +1,9 @@
-// Pins the colour scale smoothing and readout filters in auto_range.dart.
+// Pins the display AGC (colour scale and readout filters) in display_agc.dart.
 
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:t2s_thermal/probe/auto_range.dart';
+import 'package:t2s_thermal/probe/display_agc.dart';
 import 'package:t2s_thermal/probe/frame_processor.dart';
 import 'package:t2s_thermal/t2s/t2s_frame.dart' show linearCountFor;
 
@@ -12,40 +12,40 @@ import 'frame_processor_test.dart' show autoScale, tinyFrame, v1;
 const double dt = 0.04; // 25 fps
 
 void main() {
-  group('AutoRange', () {
+  group('DisplayAgc', () {
     test('legacy jumps to the target and keeps the minimum span', () {
-      final AutoRange r = AutoRange();
-      expect(r.update(20, 24, dt, AutoRangeParams.legacy, minSpan: 10), (
+      final DisplayAgc r = DisplayAgc();
+      expect(r.update(20, 24, dt, AgcParams.legacy, minSpan: 10), (
         17.0,
         27.0,
       ));
-      expect(r.update(10, 40, dt, AutoRangeParams.legacy, minSpan: 10), (
+      expect(r.update(10, 40, dt, AgcParams.legacy, minSpan: 10), (
         10.0,
         40.0,
       ));
     });
 
     test('headroom widens the target on both sides', () {
-      final (double lo, double hi) = AutoRange().update(
+      final (double lo, double hi) = DisplayAgc().update(
         20,
         30,
         dt,
-        const AutoRangeParams(headroomFraction: 0.1, headroomAbs: 0.5),
+        const AgcParams(headroomFraction: 0.1, headroomAbs: 0.5),
       );
       expect(lo, closeTo(18.5, 1e-9));
       expect(hi, closeTo(31.5, 1e-9));
     });
 
     test('expands faster than it contracts', () {
-      const AutoRangeParams p = AutoRangeParams(
+      const AgcParams p = AgcParams(
         headroomFraction: 0,
         headroomAbs: 0,
         deadband: 0,
         tauExpand: 0.5,
         tauContract: 3,
       );
-      final AutoRange up = AutoRange()..update(20, 30, dt, p);
-      final AutoRange down = AutoRange()..update(20, 30, dt, p);
+      final DisplayAgc up = DisplayAgc()..update(20, 30, dt, p);
+      final DisplayAgc down = DisplayAgc()..update(20, 30, dt, p);
       for (int i = 0; i < 25; i++) {
         up.update(20, 40, dt, p); // 1 s
         down.update(20, 25, dt, p);
@@ -58,12 +58,12 @@ void main() {
     });
 
     test('spring does not overshoot', () {
-      const AutoRangeParams p = AutoRangeParams(
+      const AgcParams p = AgcParams(
         headroomFraction: 0,
         headroomAbs: 0,
         deadband: 0,
       );
-      final AutoRange r = AutoRange()..update(20, 30, dt, p);
+      final DisplayAgc r = DisplayAgc()..update(20, 30, dt, p);
       for (int i = 0; i < 250; i++) {
         r.update(20, 40, dt, p);
         expect(r.high, lessThanOrEqualTo(40 + 1e-9));
@@ -72,12 +72,12 @@ void main() {
     });
 
     test('deadband ignores small changes', () {
-      const AutoRangeParams p = AutoRangeParams(
+      const AgcParams p = AgcParams(
         headroomFraction: 0,
         headroomAbs: 0,
         deadband: 0.5,
       );
-      final AutoRange r = AutoRange()..update(20, 30, dt, p);
+      final DisplayAgc r = DisplayAgc()..update(20, 30, dt, p);
       for (int i = 0; i < 100; i++) {
         r.update(20 + (i.isEven ? 0.3 : -0.3), 30.4, dt, p);
       }
@@ -85,12 +85,12 @@ void main() {
     });
 
     test('snapOutside jumps when a reading leaves the scale', () {
-      const AutoRangeParams p = AutoRangeParams(
+      const AgcParams p = AgcParams(
         headroomFraction: 0,
         headroomAbs: 1,
         snapOutside: true,
       );
-      final AutoRange r = AutoRange()..update(20, 30, dt, p);
+      final DisplayAgc r = DisplayAgc()..update(20, 30, dt, p);
       r.update(20, 30.5, dt, p); // inside the headroom: glides
       expect(r.high, lessThan(31.5));
       r.update(20, 35, dt, p);
@@ -100,7 +100,7 @@ void main() {
 
   group('Readout', () {
     test('one-euro calms noise but follows a step', () {
-      const AutoRangeParams p = AutoRangeParams();
+      const AgcParams p = AgcParams();
       final Readout r = Readout();
       final math.Random rnd = math.Random(1);
       double sq = 0;
@@ -118,7 +118,7 @@ void main() {
 
     test('NaN passes through and restarts', () {
       final Readout r = Readout();
-      const AutoRangeParams p = AutoRangeParams(readout: ReadoutFilter.ema);
+      const AgcParams p = AgcParams(readout: ReadoutFilter.ema);
       r.update(20, dt, p);
       expect(r.update(double.nan, dt, p).isNaN, isTrue);
       expect(r.update(30, dt, p), 30);
@@ -141,7 +141,7 @@ void main() {
     expect(b.minCount, 10);
   });
 
-  group('FrameProcessor with smoothing', () {
+  group('FrameProcessor with display AGC', () {
     test('scale contains the hottest and coldest readings', () {
       double now = 0;
       final FrameProcessor p = FrameProcessor(clock: () => now);
@@ -166,7 +166,7 @@ void main() {
             fixedMax: autoScale.fixedMax,
             minSpan: 0,
           ),
-          smoothing: const AutoRangeParams(readout: ReadoutFilter.none),
+          agc: const AgcParams(readout: ReadoutFilter.none),
           spots: <int, (int, int)>{7: (0, 0)},
         );
       }

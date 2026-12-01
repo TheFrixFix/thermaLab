@@ -17,7 +17,7 @@ import '../render/scene_painter.dart';
 import 'edit_panel.dart';
 import 'scene_builder.dart';
 import 'settings_page.dart';
-import 'smoothing_panel.dart';
+import 'agc_panel.dart';
 
 /// Main screen: the thermal image with its overlays, and four actions.
 class ViewerPage extends StatefulWidget {
@@ -259,10 +259,10 @@ class _ViewerPageState extends State<ViewerPage> {
         children: <Widget>[
           for (final Widget w in chips)
             Padding(padding: const EdgeInsets.only(right: 8), child: w),
-          // Temporary: smoothing tuning panel.
+          // Temporary: display AGC tuning panel.
           IconButton(
-            tooltip: 'Smoothing (dev)',
-            onPressed: c.streaming ? () => showSmoothingPanel(context, c) : null,
+            tooltip: 'Display AGC (dev)',
+            onPressed: c.streaming ? () => showAgcPanel(context, c) : null,
             icon: const Icon(Icons.tune),
           ),
           IconButton(

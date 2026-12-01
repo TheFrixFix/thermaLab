@@ -3,18 +3,18 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../probe/auto_range.dart';
+import '../probe/display_agc.dart';
 import '../probe/native_agc.dart';
 import '../probe/probe_controller.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
 
-// Temporary development panel: every knob of the colour scale and readout
-// smoothing, live numbers to compare with the camera's own gain control,
-// and a recorder for step tests. Remove with SmoothingLab.
+// Temporary development panel: every knob of the display AGC (colour scale
+// and readouts), live numbers to compare with the camera's own gain control,
+// and a recorder for step tests. Remove with AgcLab.
 
 /// Opens the tuning panel over the lower part of the screen; the image
 /// stays visible and updates live.
-Future<void> showSmoothingPanel(BuildContext context, ProbeController c) async {
+Future<void> showAgcPanel(BuildContext context, ProbeController c) async {
   c.lab.panelOpen = true;
   await showModalBottomSheet<void>(
     context: context,
@@ -30,7 +30,7 @@ Future<void> showSmoothingPanel(BuildContext context, ProbeController c) async {
           ListenableBuilder(
             listenable: c,
             builder: (BuildContext context, _) =>
-                _SmoothingPanel(c: c, scroll: scroll),
+                _AgcPanel(c: c, scroll: scroll),
           ),
     ),
   );
@@ -40,23 +40,23 @@ Future<void> showSmoothingPanel(BuildContext context, ProbeController c) async {
 class _Preset {
   const _Preset(this.label, this.params);
   final String label;
-  final AutoRangeParams params;
+  final AgcParams params;
 }
 
 const List<_Preset> _presets = <_Preset>[
-  _Preset('Old', AutoRangeParams.legacy),
-  _Preset('Default', AutoRangeParams()),
+  _Preset('Old', AgcParams.legacy),
+  _Preset('Default', AgcParams()),
   _Preset(
     'Slow AGC',
-    AutoRangeParams(tauExpand: 1.5, tauContract: 6, deadband: 0.5),
+    AgcParams(tauExpand: 1.5, tauContract: 6, deadband: 0.5),
   ),
   _Preset(
     'Snap out',
-    AutoRangeParams(snapOutside: true, tauContract: 4, headroomFraction: 0.12),
+    AgcParams(snapOutside: true, tauContract: 4, headroomFraction: 0.12),
   ),
   _Preset(
     'EMA only',
-    AutoRangeParams(
+    AgcParams(
       motion: ScaleMotion.ema,
       tauExpand: 1,
       tauContract: 1,
@@ -66,14 +66,14 @@ const List<_Preset> _presets = <_Preset>[
   ),
 ];
 
-class _SmoothingPanel extends StatelessWidget {
-  const _SmoothingPanel({required this.c, required this.scroll});
+class _AgcPanel extends StatelessWidget {
+  const _AgcPanel({required this.c, required this.scroll});
 
   final ProbeController c;
   final ScrollController scroll;
 
-  AutoRangeParams get p => c.lab.params;
-  void set(AutoRangeParams v) => c.lab.setParams(v);
+  AgcParams get p => c.lab.params;
+  void set(AgcParams v) => c.lab.setParams(v);
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +93,7 @@ class _SmoothingPanel extends StatelessWidget {
           ),
         ),
         Text(
-          'Smoothing (development)',
+          'Display AGC (development)',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
