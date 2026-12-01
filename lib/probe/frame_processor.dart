@@ -5,6 +5,7 @@ import '../t2s/flat_field.dart';
 import '../t2s/shutter_correction.dart';
 import '../t2s/t2s_frame.dart';
 import '../t2s/temperature_model.dart';
+import 'auto_range.dart';
 
 enum DisplaySource { temperature, correctedCounts, rawCounts }
 
@@ -63,9 +64,38 @@ typedef ScaleOptions = ({
 /// colour scale and hottest/coldest markers. Pure Dart (no Flutter, no USB)
 /// so it can be unit tested; building the picture happens in the caller.
 ///
-/// Stateful only where the result depends on earlier frames (the markers)
-/// and to keep the latest results for readers between frames.
+/// Stateful only where the result depends on earlier frames (markers,
+/// smoothed scale and readouts) and to keep the latest results for readers
+/// between frames.
 class FrameProcessor {
+  FrameProcessor({double Function()? clock})
+    : _clock = clock ?? _stopwatchSeconds();
+
+  static double Function() _stopwatchSeconds() {
+    final Stopwatch w = Stopwatch()..start();
+    return () => w.elapsedMicroseconds / 1e6;
+  }
+
+  /// Seconds since some fixed start; frame spacing for the smoothing.
+  final double Function() _clock;
+  double? _lastTime;
+
+  /// The colour scale over time and the calmed readouts.
+  final AutoRange autoRange = AutoRange();
+  final Readout _minReadout = Readout();
+  final Readout _maxReadout = Readout();
+  final Readout _centerReadout = Readout();
+  final Readout _pointReadout = Readout();
+  final Map<int, Readout> _spotReadouts = <int, Readout>{};
+
+  /// Calmed temperatures of the spots passed to [process], by id.
+  final Map<int, double> spotTemps = <int, double>{};
+
+  /// Hottest/coldest reading of the latest frame before the readout
+  /// filter, in °C; what the scale aims at with [RangeSource.extremes].
+  double rawMinTemp = double.nan;
+  double rawMaxTemp = double.nan;
+
   /// A new hottest/coldest pixel takes over only if it beats the current
   /// one by this much.
   static const double markerHysteresis = 0.2;
@@ -102,11 +132,27 @@ class FrameProcessor {
     processedCounts = null;
     table = null;
     stats = null;
+    _lastTime = null;
+    autoRange.reset();
+    for (final Readout r in <Readout>[
+      _minReadout,
+      _maxReadout,
+      _centerReadout,
+      _pointReadout,
+    ]) {
+      r.reset();
+    }
+    _spotReadouts.clear();
+    spotTemps.clear();
   }
 
   /// Processes one frame and returns the counts to draw and whether to
   /// colour them by temperature over [scaleLow]..[scaleHigh] (else by
   /// counts, auto-ranged).
+  ///
+  /// [smoothing] decides how the scale and the readouts follow the scene;
+  /// [spots] are extra readouts (measurement points by id) that get the
+  /// same filter, see [spotTemps].
   ({Uint16List shown, bool byTemperature}) process(
     T2sFrame f, {
     required ModelSettings settings,
@@ -117,7 +163,14 @@ class FrameProcessor {
     required (int, int)? point,
     required DisplaySource displaySource,
     required ScaleOptions scale,
+    AutoRangeParams smoothing = AutoRangeParams.legacy,
+    Map<int, (int, int)> spots = const <int, (int, int)>{},
   }) {
+    final double now = _clock();
+    final double dt = _lastTime == null
+        ? 0
+        : (now - _lastTime!).clamp(0.0, 0.5).toDouble();
+    _lastTime = now;
     final TemperatureTable t = tableFor(f, settings);
     table = t;
     final bool useCorrection =
@@ -176,9 +229,24 @@ class FrameProcessor {
     final double mean = sum / n;
     final double std = math.sqrt(math.max(0, sumSq / n - mean * mean));
 
-    // Robust display range: 0.5 % / 99.5 % percentiles of the counts.
-    final int lowCount = percentile(histogram, n, 0.005);
-    final int highCount = percentile(histogram, n, 0.995);
+    // Robust display range: low/high percentiles of the counts.
+    final int lowCount = percentile(histogram, n, smoothing.lowPercentile);
+    final int highCount = percentile(histogram, n, smoothing.highPercentile);
+
+    // Hottest/coldest reading: single pixel or 3x3 mean.
+    int hotI = maxI;
+    int coldI = minI;
+    int hotCount = maxC;
+    int coldCount = minC;
+    if (smoothing.extremes == ExtremeSource.box3) {
+      final b = boxExtremes(counts, f.width, f.height);
+      hotI = b.maxIndex;
+      coldI = b.minIndex;
+      hotCount = b.maxCount;
+      coldCount = b.minCount;
+    }
+    rawMinTemp = t.lookup(coldCount);
+    rawMaxTemp = t.lookup(hotCount);
 
     final (int, int) center = (f.width ~/ 2, f.height ~/ 2);
     final int centerCount = spotCount(counts, f.width, f.height, center);
@@ -190,20 +258,44 @@ class FrameProcessor {
     final bool showTemp =
         displaySource == DisplaySource.temperature &&
         !t.lookup(centerCount).isNaN;
-    double low = t.lookup(lowCount);
-    double high = t.lookup(highCount);
-    if (low > high) (low, high) = (high, low);
+    double low;
+    double high;
     if (scale.fixedScale && scale.fixedMax > scale.fixedMin) {
       low = scale.fixedMin;
       high = scale.fixedMax;
-    } else if (high - low < scale.minSpan) {
-      final double mid = (high + low) / 2;
-      low = mid - scale.minSpan / 2;
-      high = mid + scale.minSpan / 2;
+      autoRange.reset();
+    } else {
+      final bool byExtremes = smoothing.source == RangeSource.extremes;
+      final double targetLow = byExtremes ? rawMinTemp : t.lookup(lowCount);
+      final double targetHigh = byExtremes ? rawMaxTemp : t.lookup(highCount);
+      if (targetLow.isNaN || targetHigh.isNaN) {
+        // Keep the last scale; without one, let NaN show as before.
+        (low, high) = autoRange.initialised
+            ? (autoRange.low, autoRange.high)
+            : (targetLow, targetHigh);
+      } else {
+        (low, high) = autoRange.update(
+          targetLow,
+          targetHigh,
+          dt,
+          smoothing,
+          minSpan: scale.minSpan,
+        );
+      }
     }
     scaleLow = low;
     scaleHigh = high;
-    _trackExtremes(counts, f.width, t, maxI, minI);
+    _trackExtremes(counts, f.width, t, hotI, coldI);
+
+    double calm(Readout r, double x) => r.update(x, dt, smoothing);
+    spotTemps.clear();
+    _spotReadouts.removeWhere((int id, _) => !spots.containsKey(id));
+    spots.forEach((int id, (int, int) at) {
+      spotTemps[id] = calm(
+        _spotReadouts.putIfAbsent(id, Readout.new),
+        t.lookup(spotCount(counts, f.width, f.height, at)),
+      );
+    });
 
     stats = FrameStats(
       minCount: minC,
@@ -211,15 +303,17 @@ class FrameProcessor {
       meanCount: mean,
       stdDev: std,
       centerCount: centerCount,
-      minTemp: t.lookup(minC),
-      maxTemp: t.lookup(maxC),
-      centerTemp: t.lookup(centerCount),
+      minTemp: calm(_minReadout, rawMinTemp),
+      maxTemp: calm(_maxReadout, rawMaxTemp),
+      centerTemp: calm(_centerReadout, t.lookup(centerCount)),
       centerTempAlt: alt.lookup(centerCount),
       pointTempAlt: pointCount == null ? null : alt.lookup(pointCount),
       pointCount: pointCount,
-      pointTemp: pointCount == null ? null : t.lookup(pointCount),
-      hottest: (maxI % f.width, maxI ~/ f.width),
-      coldest: (minI % f.width, minI ~/ f.width),
+      pointTemp: pointCount == null
+          ? null
+          : calm(_pointReadout, t.lookup(pointCount)),
+      hottest: (hotI % f.width, hotI ~/ f.width),
+      coldest: (coldI % f.width, coldI ~/ f.width),
       nanCount: t.nanCount,
       scaleLow: showTemp ? low : lowCount.toDouble(),
       scaleHigh: showTemp ? high : highCount.toDouble(),

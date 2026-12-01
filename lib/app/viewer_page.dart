@@ -17,6 +17,7 @@ import '../render/scene_painter.dart';
 import 'edit_panel.dart';
 import 'scene_builder.dart';
 import 'settings_page.dart';
+import 'smoothing_panel.dart';
 
 /// Main screen: the thermal image with its overlays, and four actions.
 class ViewerPage extends StatefulWidget {
@@ -258,6 +259,12 @@ class _ViewerPageState extends State<ViewerPage> {
         children: <Widget>[
           for (final Widget w in chips)
             Padding(padding: const EdgeInsets.only(right: 8), child: w),
+          // Temporary: smoothing tuning panel.
+          IconButton(
+            tooltip: 'Smoothing (dev)',
+            onPressed: c.streaming ? () => showSmoothingPanel(context, c) : null,
+            icon: const Icon(Icons.tune),
+          ),
           IconButton(
             tooltip: 'Arrange display',
             onPressed: c.image == null ? null : () => setState(() => _editing = true),

@@ -19,8 +19,10 @@ import 'calibration_store.dart';
 import 'camera_connection.dart';
 import 'frame_processor.dart';
 import 'measure_point.dart';
+import 'native_agc.dart';
 import 'probe_state.dart';
 import 'shutter_control.dart';
+import 'smoothing_lab.dart';
 import 'snapshot_export.dart';
 import 'view_settings.dart';
 
@@ -94,6 +96,10 @@ class ProbeController extends ChangeNotifier {
 
   /// User measurement points in sensor coordinates.
   final MeasurePoints _points = MeasurePoints();
+
+  /// Temporary: tuning of the scale and readout smoothing, see
+  /// `lib/app/smoothing_panel.dart`.
+  late final SmoothingLab lab = SmoothingLab(notify: notifyListeners);
 
   // ---------------------------------------------------------------------
   // Own state
@@ -243,6 +249,10 @@ class ProbeController extends ChangeNotifier {
   /// Temperature of the 3x3 neighbourhood around a sensor pixel.
   double? temperatureAt(int x, int y) => _processor.temperatureAt(frame, x, y);
 
+  /// Calmed reading of a measurement point, as shown on screen.
+  double? pointTemperature(MeasurePoint p) =>
+      _processor.spotTemps[p.id] ?? temperatureAt(p.x, p.y);
+
   /// Per-pixel temperatures of the latest frame in 1/50 °C (sensor
   /// orientation), -32768 where the model has no value. Used by the web
   /// viewer, which colours the image itself.
@@ -274,6 +284,7 @@ class ProbeController extends ChangeNotifier {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     _view.load(prefs);
     _shutter.loadPreferences(prefs);
+    lab.load(prefs);
     notifyListeners();
   }
 
@@ -411,7 +422,12 @@ class ProbeController extends ChangeNotifier {
       point: point,
       displaySource: displaySource,
       scale: _view.scale,
+      smoothing: lab.params,
+      spots: <int, (int, int)>{
+        for (final MeasurePoint p in _points.points) p.id: (p.x, p.y),
+      },
     );
+    _measureNative(f);
 
     if (framesReceived % 75 == 0) {
       final TemperatureTable t = table!;
@@ -441,6 +457,14 @@ class ProbeController extends ChangeNotifier {
       _ticksAtLastStats = ticksNow;
     }
 
+    if (lab.showNativePicture && family == CameraFamily.tiny1c) {
+      _renderPixels(
+        nativePictureRgba(f.rawBytes, f.width, f.height),
+        f.width,
+        f.height,
+      );
+      return;
+    }
     _render(
       result.shown,
       f.width,
@@ -493,6 +517,36 @@ class ProbeController extends ChangeNotifier {
         )];
       }
     }
+    _renderPixels(pixels, w, h);
+  }
+
+  /// Temporary: compares the camera's own picture with the app's scale
+  /// for the tuning panel and the step-test recording.
+  void _measureNative(T2sFrame f) {
+    if (!lab.measuring) return;
+    final FrameStats s = stats!;
+    lab.native = family == CameraFamily.tiny1c
+        ? measureNativeAgc(
+            f.rawBytes,
+            processedCounts!,
+            table!,
+            f.width,
+            f.height,
+          )
+        : null;
+    lab.recorder.add(
+      scaleLow: scaleLow,
+      scaleHigh: scaleHigh,
+      readMin: s.minTemp,
+      readMax: s.maxTemp,
+      rawMin: _processor.rawMinTemp,
+      rawMax: _processor.rawMaxTemp,
+      native: lab.native,
+    );
+  }
+
+  void _renderPixels(Uint32List pixels, int w, int h) {
+    if (_rendering) return;
     _rendering = true;
     ui.decodeImageFromPixels(
       pixels.buffer.asUint8List(),

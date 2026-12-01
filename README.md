@@ -38,7 +38,9 @@ control to any browser in your Wi-Fi.
   marker, drag clock and colour bar where you want them, rotate and mirror the
   image, choose the palette, turn the whole display for landscape use, set the
   label outline
-- Fixed or automatic colour scale with a minimum span
+- Fixed or automatic colour scale with a minimum span. The automatic scale
+  glides like a camera's gain control: it widens quickly, narrows slowly and
+  keeps a little room beyond the hottest and coldest reading
 
 ## Supported hardware
 
@@ -92,6 +94,7 @@ quickly; the app re-calibrates more often, so expect a few shutter clicks.
 | **Release button** | White: takes a photo (a short flash confirms it). Red dot: starts a video; a red square stops it, the elapsed time shows above. Photos and videos include all markers and go to the gallery album *thermaLab*. |
 | **Shutter** | Closes the shutter and re-calibrates the image. Use it if the picture gets streaky or after big temperature changes. Greyed out for cameras that calibrate on their own (P2 Pro). |
 | **Settings** | Scale, shutter, temperature log, live stream and diagnostics. |
+| **Sliders** (top right, temporary) | Tuning panel for the scale and readout smoothing, with a comparison to the camera's own picture and a step-test recorder. For development; it will go away. |
 | **Gear with pencil** (top right) | Edit mode, see below. |
 
 In the picture:
@@ -99,7 +102,8 @@ In the picture:
 - **+** centre temperature
 - **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene
   smoothly and ignore changes below 0.2 °C, so they do not jump around on
-  evenly warm surfaces.
+  evenly warm surfaces. Their readings, like those of the centre and the
+  points, are the mean of a 3×3 spot, calmed over time while steady.
 - **Numbered yellow discs** are your measurement points.
 
 ### Edit mode

@@ -62,3 +62,28 @@ The app logs to logcat with the prefixes `[probe]`, `[capture]` and
 `[overlay]`; every 75 frames it prints a line with frame rate, sensor and
 shutter temperatures and the centre reading. *Diagnostics → Export* shares a
 raw frame, the shutter reference and a JSON report with all metadata.
+
+## Tuning the scale smoothing (temporary)
+
+The sliders button on the main screen opens a panel with every parameter of
+`AutoRangeParams`, applied live and remembered across restarts. Presets
+give starting points; "Old" is the behaviour before smoothing.
+
+For Tiny1-C cameras the panel compares with the camera's own gain control,
+which is in the picture half of every frame: "Show the camera's own picture"
+draws it instead of the app's, and the live numbers estimate which
+temperatures the camera currently shows as dark and bright (mean of the
+darkest/brightest 1 %, and a linear fit, meaningful with a grey palette).
+
+Step test, to compare both against the same scene:
+
+1. Point the camera at an evenly warm wall and start "Record step test".
+2. After about 10 s move a hand (or a mug of hot water) into the view, hold
+   it for about 10 s, take it away, wait about 15 s.
+3. Stop: the CSV opens in the share sheet and stays in the app's external
+   files folder under agc, so `adb pull` reaches it too.
+
+Each row is one frame: the app's scale and readouts, the unfiltered hottest
+and coldest reading, and the camera estimates. Plot the scale ends against
+the camera's dark/bright temperatures over time to compare rise and fall
+times.

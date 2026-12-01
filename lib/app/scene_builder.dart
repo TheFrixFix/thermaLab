@@ -56,7 +56,7 @@ SceneData? buildScene(
       SceneMarker(
         x: p.x.toDouble(),
         y: p.y.toDouble(),
-        temperature: c.temperatureAt(p.x, p.y),
+        temperature: c.pointTemperature(p),
         kind: MarkerKind.user,
         label: '${i + 1}',
       ),
