@@ -597,15 +597,15 @@ function drawSimpleScale(h, unit, layout, where) {
   const r = imageRect, inPills = where === 'inPills';
   const font = (size) => `600 ${size}px system-ui, sans-serif`;
   const limitSize = (inPills ? 13 : 15.5) * unit, unitSize = 14 * unit;
-  const suffix = inPills ? '°C' : '';
-  const hi = h.hi.toFixed(1) + suffix, lo = h.lo.toFixed(1) + suffix;
+  const U = tu(), suffix = inPills ? U.symbol : '';
+  const hi = U.from(h.hi).toFixed(1) + suffix, lo = U.from(h.lo).toFixed(1) + suffix;
   ctx.font = font(limitSize);
   const padX = 4.8 * unit, padY = 2.5 * unit, gap = 3 * unit, radius = 3 * unit;
   const pillW = Math.max(ctx.measureText(hi).width, ctx.measureText(lo).width) + 2 * padX;
   const pillH = limitSize * 1.2 + 2 * padY;
   const hasUnit = !inPills && where !== 'hidden';
   ctx.font = font(unitSize);
-  const uw = hasUnit ? ctx.measureText('°C').width + 2 * padX : 0;
+  const uw = hasUnit ? ctx.measureText(U.symbol).width + 2 * padX : 0;
   const uh = hasUnit ? unitSize * 1.2 + 2 * padY : 0;
   const barW = 12 * unit, barH = Math.min(r.h * 0.44, 180 * unit);
   const w = Math.max(pillW, where === 'side' ? barW + uw : Math.max(barW, uw));
@@ -639,9 +639,9 @@ function drawSimpleScale(h, unit, layout, where) {
   plate(hi, right, pos.y + above + pillH / 2, pillW, pillH, limitSize, [false, true]);
   plate(lo, right, by + barH + pillH / 2, pillW, pillH, limitSize, [true, false]);
   if (!hasUnit) return;
-  if (where === 'side') plate('°C', right - barW, by + barH / 2, uw, uh, unitSize, [true, true]);
-  else if (where === 'above') plate('°C', right, pos.y + uh / 2, uw, uh, unitSize);
-  else plate('°C', right, pos.y + total - uh / 2, uw, uh, unitSize);
+  if (where === 'side') plate(U.symbol, right - barW, by + barH / 2, uw, uh, unitSize, [true, true]);
+  else if (where === 'above') plate(U.symbol, right, pos.y + uh / 2, uw, uh, unitSize);
+  else plate(U.symbol, right, pos.y + total - uh / 2, uw, uh, unitSize);
 }
 function drawTimestamp(text, layout, unit) {
   const size = 11 * unit;
