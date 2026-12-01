@@ -117,8 +117,9 @@ change shows live:
 - **Label outline**: shadow, normal or thick outline around marker labels
 - **Colour bar**: *Detailed* shows five labelled temperatures on a dark plate.
   *Simple* shows only the bar with its upper and lower limit in large labels,
-  all right-aligned. For the simple bar, **Colour bar unit location** puts °C
-  left of the bar, above, below, after both limits, or leaves it out.
+  all right-aligned. For the simple bar, **Colour bar unit location** puts the
+  unit (°C, °F or K) left of the bar, above, below, after both limits, or
+  leaves it out.
 
 While the panel is open, drag the clock or the colour bar in the image to move
 it; both snap to the edges and the centre. **Done** saves the layout,

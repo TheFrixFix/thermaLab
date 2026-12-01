@@ -580,11 +580,12 @@ _SimpleScaleGeometry _simpleScaleGeometry(Size size, SceneData data) {
   final double u = _unit(size);
   final ScaleUnit where = data.scaleUnit;
   final bool inPills = where == ScaleUnit.inPills;
-  final String suffix = inPills ? '°C' : '';
+  final TemperatureUnit tu = data.temperatureUnit;
+  final String suffix = inPills ? tu.symbol : '';
   // Limits without the unit have room to be larger.
   final double limitSize = (inPills ? 13 : 15.5) * u;
   TextPainter limit(double v) => _text(
-    '${v.toStringAsFixed(1)}$suffix',
+    '${tu.fromCelsius(v).toStringAsFixed(1)}$suffix',
     limitSize,
     Colors.white,
     weight: FontWeight.w600,
@@ -593,7 +594,7 @@ _SimpleScaleGeometry _simpleScaleGeometry(Size size, SceneData data) {
   final TextPainter lowText = limit(data.scaleLow);
   final TextPainter? unitText = inPills || where == ScaleUnit.hidden
       ? null
-      : _text('°C', 14 * u, Colors.white, weight: FontWeight.w600);
+      : _text(tu.symbol, 14 * u, Colors.white, weight: FontWeight.w600);
 
   // Same padding for limits and unit.
   final double padX = 4.8 * u;
