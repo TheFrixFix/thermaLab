@@ -38,9 +38,11 @@ control to any browser in your Wi-Fi.
   marker, drag clock and colour bar where you want them, rotate and mirror the
   image, choose the palette, turn the whole display for landscape use, set the
   label outline
-- Fixed or automatic colour scale with a minimum span. The automatic scale
-  glides like a camera's gain control: it widens quickly, narrows slowly and
-  keeps a little room beyond the hottest and coldest reading
+- Fixed or automatic colour scale with a minimum span (5 °C by default).
+  The automatic scale glides like a camera's gain control: it widens
+  quickly, narrows a little more slowly and keeps the hottest and coldest
+  reading on the bar. A plain scene narrower than the minimum span is drawn
+  in the lower part of the scale, so anything warmer shows up bright at once
 
 ## Supported hardware
 

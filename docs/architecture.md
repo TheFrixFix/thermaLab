@@ -75,8 +75,8 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `camera_connection.dart` | `CameraConnection`: USB device list, opening a camera and choosing its stream, frame polling and decoding, camera commands |
 | `shutter_control.dart` | `ShutterControl`: V2 shutter correction, automatic repetition as the camera drifts, hiding frames while the shutter is closed, V1/V2 detection for unknown cameras |
 | `calibration_store.dart` | `CalibrationStore`: lens shading and one-point calibration per camera: measuring, loading, saving, resetting |
-| `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, colour scale, hottest/coldest markers. No Flutter or USB, unit tested |
-| `display_agc.dart` | `AgcParams`, `DisplayAgc`, `Readout`: the automatic colour scale over time (target with headroom, per-end smoothing, faster outwards than inwards, deadband) and the readout filters (EMA, one-euro). Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
+| `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, colour scale (the hottest and coldest reading smoothed by `DisplayAgc`), hottest/coldest markers. No Flutter or USB, unit tested |
+| `display_agc.dart` | `AgcParams`, `DisplayAgc`, `Readout`: the parameters of the automatic colour scale (linear between the hottest and coldest 3×3 mean, headroom, where a scene narrower than the minimum span sits), its motion over time (exponential smoothing per end, faster growing than shrinking, deadband) and the one-euro readout filter. Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
 | `native_agc.dart` | Development: the Tiny1-C camera's own picture (its built-in gain control) as a baseline: decoding it, estimating which temperatures it shows as dark and bright, `AgcRecorder` for step-test CSVs, and `PointRecorder` for point-test CSVs that sample both pictures at fixed spots and at the hottest and coldest marker |
 | `raw_recorder.dart` | Development: `RawRecorder`, saves complete frames (camera picture and the camera's own temperatures as received) with the app's temperatures, scale and markers into a folder, for tools/agc_analysis.py. Rate-limited because each frame is about 300 KB |
 | `agc_lab.dart` | Development: `AgcLab`, the tuning state (parameters, persisted), camera-picture switch and recorder. Remove with the panel once the parameters are settled |
@@ -92,7 +92,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `lib/app/` | |
 | `viewer_page.dart` | Main screen, gestures, release button |
 | `edit_panel.dart` | Edit mode controls |
-| `agc_panel.dart` | Development: temporary tuning panel for `AgcLab`, opened from the main screen |
+| `agc_panel.dart` | Development: temporary tuning panel for `AgcLab`, opened from the main screen: the chosen display AGC's parameters with a reset to the defaults, the comparison with the camera's picture and the recorders |
 | `settings_page.dart` | Settings screen |
 | `scene_builder.dart` | `buildScene()`: controller state → `SceneData` |
 | `overlay_calibration_page.dart` | Overlay calibration (hidden feature) |

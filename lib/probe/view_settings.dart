@@ -27,7 +27,8 @@ class ViewSettings {
 
   /// Smallest temperature span the colour scale is stretched over, so a
   /// uniform scene does not turn into colourful sensor noise.
-  double minSpan = 10.0;
+  double minSpan = defaultMinSpan;
+  static const double defaultMinSpan = 5;
 
   /// Fixed colour scale instead of following the scene.
   bool fixedScale = false;
@@ -61,7 +62,7 @@ class ViewSettings {
   /// Reads the saved settings; the caller notifies.
   void load(SharedPreferences prefs) {
     quarterTurns = prefs.getInt('quarterTurns') ?? 1;
-    minSpan = prefs.getDouble('minSpan') ?? 10.0;
+    minSpan = prefs.getDouble('minSpan') ?? defaultMinSpan;
     fixedScale = prefs.getBool('fixedScale') ?? false;
     fixedMin = prefs.getDouble('fixedMin') ?? 15;
     fixedMax = prefs.getDouble('fixedMax') ?? 40;

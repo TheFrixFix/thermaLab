@@ -9,9 +9,11 @@ import '../probe/native_agc.dart';
 import '../probe/probe_controller.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
 
-// Temporary development panel: every knob of the display AGC (colour scale
-// and readouts), live numbers to compare with the camera's own gain control,
-// and a recorder for step tests. Remove with AgcLab.
+// Temporary development panel: the parameters of the chosen display AGC
+// (linear colour scale on the extremes, minimum span placed low, smoothing,
+// readout filter) with a reset to the defaults, live numbers
+// to compare with the camera's own gain control, and the recorders.
+// Remove with AgcLab.
 
 /// Opens the tuning panel over the lower part of the screen; the image
 /// stays visible and updates live.
@@ -37,35 +39,6 @@ Future<void> showAgcPanel(BuildContext context, ProbeController c) async {
   );
   c.lab.panelOpen = false;
 }
-
-class _Preset {
-  const _Preset(this.label, this.params);
-  final String label;
-  final AgcParams params;
-}
-
-const List<_Preset> _presets = <_Preset>[
-  _Preset('Old', AgcParams.legacy),
-  _Preset('Default', AgcParams()),
-  _Preset(
-    'Slow AGC',
-    AgcParams(tauExpand: 1.5, tauContract: 6, deadband: 0.5),
-  ),
-  _Preset(
-    'Snap out',
-    AgcParams(snapOutside: true, tauContract: 4, headroomFraction: 0.12),
-  ),
-  _Preset(
-    'EMA only',
-    AgcParams(
-      motion: ScaleMotion.ema,
-      tauExpand: 1,
-      tauContract: 1,
-      deadband: 0,
-      readout: ReadoutFilter.ema,
-    ),
-  ),
-];
 
 class _AgcPanel extends StatelessWidget {
   const _AgcPanel({required this.c, required this.scroll});
@@ -98,16 +71,13 @@ class _AgcPanel extends StatelessWidget {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: <Widget>[
-            for (final _Preset pr in _presets)
-              ActionChip(
-                label: Text(pr.label),
-                onPressed: () => set(pr.params),
-              ),
-          ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: c.resetAgcDefaults,
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('Reset to defaults'),
+          ),
         ),
         const SizedBox(height: 8),
         _LiveNumbers(c: c),
@@ -150,52 +120,14 @@ class _AgcPanel extends StatelessWidget {
           onChanged: c.lab.setShowTestPoints,
         ),
         const Divider(),
-        _heading(context, 'Scale target'),
-        _choice<RangeSource>(
-          RangeSource.values,
-          p.source,
-          (RangeSource v) => set(p.copyWith(source: v)),
-        ),
-        if (p.source == RangeSource.percentile) ...<Widget>[
-          _Param(
-            'Low percentile',
-            p.lowPercentile * 100,
-            0,
-            5,
-            (double v) => '${v.toStringAsFixed(2)} %',
-            (double v) => set(p.copyWith(lowPercentile: v / 100)),
-          ),
-          _Param(
-            'High percentile',
-            p.highPercentile * 100,
-            95,
-            100,
-            (double v) => '${v.toStringAsFixed(2)} %',
-            (double v) => set(p.copyWith(highPercentile: v / 100)),
-          ),
-        ],
-        const SizedBox(height: 4),
-        const Text('Hottest/coldest reading'),
-        _choice<ExtremeSource>(
-          ExtremeSource.values,
-          p.extremes,
-          (ExtremeSource v) => set(p.copyWith(extremes: v)),
-        ),
+        _heading(context, 'Scale: hottest to coldest, linear'),
         _Param(
-          'Headroom, share of span',
-          p.headroomFraction * 100,
+          'Headroom beyond hottest/coldest',
+          p.headroom,
           0,
-          30,
-          (double v) => '${v.toStringAsFixed(0)} %',
-          (double v) => set(p.copyWith(headroomFraction: v / 100)),
-        ),
-        _Param(
-          'Headroom, fixed',
-          p.headroomAbs,
-          0,
-          3,
+          2,
           (double v) => '${v.toStringAsFixed(2)} °C',
-          (double v) => set(p.copyWith(headroomAbs: v)),
+          (double v) => set(p.copyWith(headroom: v)),
         ),
         _Param(
           'Minimum span',
@@ -205,80 +137,58 @@ class _AgcPanel extends StatelessWidget {
           (double v) => '${v.toStringAsFixed(1)} °C',
           c.setMinSpan,
         ),
+        _Param(
+          'Spare room below a narrow scene',
+          p.spanBelow * 100,
+          0,
+          50,
+          (double v) => '${v.toStringAsFixed(0)} %',
+          (double v) => set(p.copyWith(spanBelow: v / 100)),
+        ),
         const Divider(),
         _heading(context, 'Scale motion'),
-        _choice<ScaleMotion>(
-          ScaleMotion.values,
-          p.motion,
-          (ScaleMotion v) => set(p.copyWith(motion: v)),
+        _Param(
+          'Time to grow',
+          p.tauGrow,
+          0.05,
+          3,
+          (double v) => '${v.toStringAsFixed(2)} s',
+          (double v) => set(p.copyWith(tauGrow: v)),
         ),
-        if (p.motion != ScaleMotion.none) ...<Widget>[
-          _Param(
-            'Time constant outwards',
-            p.tauExpand,
-            0.05,
-            5,
-            (double v) => '${v.toStringAsFixed(2)} s',
-            (double v) => set(p.copyWith(tauExpand: v)),
-          ),
-          _Param(
-            'Time constant inwards',
-            p.tauContract,
-            0.05,
-            15,
-            (double v) => '${v.toStringAsFixed(2)} s',
-            (double v) => set(p.copyWith(tauContract: v)),
-          ),
-          _Param(
-            'Deadband',
-            p.deadband,
-            0,
-            3,
-            (double v) => '${v.toStringAsFixed(2)} °C',
-            (double v) => set(p.copyWith(deadband: v)),
-          ),
-          SwitchListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Jump out when a reading leaves the scale'),
-            value: p.snapOutside,
-            onChanged: (bool v) => set(p.copyWith(snapOutside: v)),
-          ),
-        ],
+        _Param(
+          'Time to shrink',
+          p.tauShrink,
+          0.05,
+          5,
+          (double v) => '${v.toStringAsFixed(2)} s',
+          (double v) => set(p.copyWith(tauShrink: v)),
+        ),
+        _Param(
+          'Deadband',
+          p.deadband,
+          0,
+          2,
+          (double v) => '${v.toStringAsFixed(2)} °C',
+          (double v) => set(p.copyWith(deadband: v)),
+        ),
         const Divider(),
         _heading(context, 'Readouts (hottest, coldest, centre, points)'),
-        _choice<ReadoutFilter>(
-          ReadoutFilter.values,
-          p.readout,
-          (ReadoutFilter v) => set(p.copyWith(readout: v)),
+        _Param(
+          'Cutoff while steady',
+          p.minCutoff,
+          0.05,
+          3,
+          (double v) => '${v.toStringAsFixed(2)} Hz',
+          (double v) => set(p.copyWith(minCutoff: v)),
         ),
-        if (p.readout == ReadoutFilter.ema)
-          _Param(
-            'Time constant',
-            p.readoutTau,
-            0.05,
-            3,
-            (double v) => '${v.toStringAsFixed(2)} s',
-            (double v) => set(p.copyWith(readoutTau: v)),
-          ),
-        if (p.readout == ReadoutFilter.oneEuro) ...<Widget>[
-          _Param(
-            'Cutoff while steady',
-            p.minCutoff,
-            0.05,
-            3,
-            (double v) => '${v.toStringAsFixed(2)} Hz',
-            (double v) => set(p.copyWith(minCutoff: v)),
-          ),
-          _Param(
-            'Speed response (beta)',
-            p.beta,
-            0,
-            2,
-            (double v) => v.toStringAsFixed(2),
-            (double v) => set(p.copyWith(beta: v)),
-          ),
-        ],
+        _Param(
+          'Speed response (beta)',
+          p.beta,
+          0,
+          2,
+          (double v) => v.toStringAsFixed(2),
+          (double v) => set(p.copyWith(beta: v)),
+        ),
       ],
     );
   }
@@ -286,22 +196,6 @@ class _AgcPanel extends StatelessWidget {
   Widget _heading(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.only(bottom: 4),
     child: Text(text, style: Theme.of(context).textTheme.titleSmall),
-  );
-
-  Widget _choice<T extends Enum>(
-    List<T> values,
-    T selected,
-    void Function(T) onChanged,
-  ) => Wrap(
-    spacing: 6,
-    children: <Widget>[
-      for (final T v in values)
-        ChoiceChip(
-          label: Text(v.name),
-          selected: v == selected,
-          onSelected: (_) => onChanged(v),
-        ),
-    ],
   );
 }
 

@@ -1,201 +1,92 @@
 import 'dart:math' as math;
 
-/// Which per-frame values the colour scale aims at.
-enum RangeSource {
-  /// Low/high percentiles of the pixel temperatures.
-  percentile,
-
-  /// The hottest and coldest reading (see [ExtremeSource]), so the scale
-  /// always contains the hottest/coldest labels.
-  extremes,
-}
-
-/// How the hottest/coldest reading is taken from a frame.
-enum ExtremeSource {
-  /// Single hottest/coldest pixel: noisiest, biased outwards by noise.
-  pixel,
-
-  /// Hottest/coldest 3x3 mean, the same spot size as point readings.
-  box3,
-}
-
-/// How the colour scale follows its per-frame target.
-enum ScaleMotion {
-  /// Jumps to the target every frame.
-  none,
-
-  /// First-order low-pass: moves a fixed share of the remaining distance.
-  ema,
-
-  /// Critically damped spring: eases in and out, no overshoot.
-  spring,
-}
-
-/// How temperature readouts (hottest, coldest, centre, points) are calmed.
-enum ReadoutFilter {
-  none,
-
-  /// First-order low-pass with time constant [AgcParams.readoutTau].
-  ema,
-
-  /// One-euro filter: heavy smoothing while the value is steady, little lag
-  /// once it really moves.
-  oneEuro,
-}
-
-/// Every knob of the display AGC: the automatic colour scale and the
-/// readout filters.
-/// Times are seconds, temperatures °C, so the behaviour does not depend on
-/// the frame rate.
+/// The parameters of the display AGC: the automatic colour scale, linear
+/// between the hottest and coldest 3x3 mean, and the readout filter. Times in seconds and temperatures in °C, so the
+/// behaviour does not depend on the frame rate. The minimum span is the
+/// user's display setting and not part of these.
 class AgcParams {
   const AgcParams({
-    this.source = RangeSource.extremes,
-    this.lowPercentile = 0.005,
-    this.highPercentile = 0.995,
-    this.extremes = ExtremeSource.box3,
-    this.headroomFraction = 0.08,
-    this.headroomAbs = 0.3,
-    this.motion = ScaleMotion.spring,
-    this.tauExpand = 0.5,
-    this.tauContract = 3.0,
+    this.headroom = 0.3,
+    this.spanBelow = 0.2,
+    this.tauGrow = 0.3,
+    this.tauShrink = 0.9,
     this.deadband = 0.3,
-    this.snapOutside = false,
-    this.readout = ReadoutFilter.oneEuro,
-    this.readoutTau = 0.5,
     this.minCutoff = 0.4,
     this.beta = 0.3,
   });
 
-  /// The behaviour before the display AGC existed: percentile scale without
-  /// headroom, re-chosen every frame, unfiltered single-pixel readouts.
-  static const AgcParams legacy = AgcParams(
-    source: RangeSource.percentile,
-    extremes: ExtremeSource.pixel,
-    headroomFraction: 0,
-    headroomAbs: 0,
-    motion: ScaleMotion.none,
-    deadband: 0,
-    readout: ReadoutFilter.none,
-  );
+  /// Room beyond the hottest and coldest reading, in °C, so they stay on
+  /// the bar while an end waits inside the deadband.
+  final double headroom;
 
-  final RangeSource source;
-  final double lowPercentile;
-  final double highPercentile;
-  final ExtremeSource extremes;
-
-  /// Margin added beyond the target on each side, as a share of its span,
-  /// so a reading can rise a little before it leaves the scale.
-  final double headroomFraction;
-
-  /// Margin added beyond the target on each side, in °C.
-  final double headroomAbs;
-
-  final ScaleMotion motion;
+  /// When the scene is narrower than the minimum span, the share of the
+  /// spare room that goes below it (the rest goes above). Low values draw
+  /// a plain scene dark, so warm things show bright at once.
+  final double spanBelow;
 
   /// Time constant while an end moves outwards (the scene got wider).
-  final double tauExpand;
+  final double tauGrow;
 
   /// Time constant while an end moves inwards (the scene got narrower).
-  final double tauContract;
+  final double tauShrink;
 
   /// An end only starts moving once its target is this far away; it then
   /// settles on the target. Stops the scale from breathing with noise.
   final double deadband;
 
-  /// Jump outwards at once when a reading leaves the scale, instead of
-  /// gliding there.
-  final bool snapOutside;
-
-  final ReadoutFilter readout;
-  final double readoutTau;
-
-  /// One-euro: smoothing cutoff in Hz while the value is steady.
+  /// Readouts, one-euro filter: smoothing cutoff in Hz while steady.
   final double minCutoff;
 
-  /// One-euro: how much the cutoff rises per °C/s of change.
+  /// Readouts, one-euro filter: how much the cutoff rises per °C/s.
   final double beta;
 
   AgcParams copyWith({
-    RangeSource? source,
-    double? lowPercentile,
-    double? highPercentile,
-    ExtremeSource? extremes,
-    double? headroomFraction,
-    double? headroomAbs,
-    ScaleMotion? motion,
-    double? tauExpand,
-    double? tauContract,
+    double? headroom,
+    double? spanBelow,
+    double? tauGrow,
+    double? tauShrink,
     double? deadband,
-    bool? snapOutside,
-    ReadoutFilter? readout,
-    double? readoutTau,
     double? minCutoff,
     double? beta,
   }) => AgcParams(
-    source: source ?? this.source,
-    lowPercentile: lowPercentile ?? this.lowPercentile,
-    highPercentile: highPercentile ?? this.highPercentile,
-    extremes: extremes ?? this.extremes,
-    headroomFraction: headroomFraction ?? this.headroomFraction,
-    headroomAbs: headroomAbs ?? this.headroomAbs,
-    motion: motion ?? this.motion,
-    tauExpand: tauExpand ?? this.tauExpand,
-    tauContract: tauContract ?? this.tauContract,
+    headroom: headroom ?? this.headroom,
+    spanBelow: spanBelow ?? this.spanBelow,
+    tauGrow: tauGrow ?? this.tauGrow,
+    tauShrink: tauShrink ?? this.tauShrink,
     deadband: deadband ?? this.deadband,
-    snapOutside: snapOutside ?? this.snapOutside,
-    readout: readout ?? this.readout,
-    readoutTau: readoutTau ?? this.readoutTau,
     minCutoff: minCutoff ?? this.minCutoff,
     beta: beta ?? this.beta,
   );
 
   Map<String, Object> toJson() => <String, Object>{
-    'source': source.name,
-    'lowPercentile': lowPercentile,
-    'highPercentile': highPercentile,
-    'extremes': extremes.name,
-    'headroomFraction': headroomFraction,
-    'headroomAbs': headroomAbs,
-    'motion': motion.name,
-    'tauExpand': tauExpand,
-    'tauContract': tauContract,
+    'headroom': headroom,
+    'spanBelow': spanBelow,
+    'tauGrow': tauGrow,
+    'tauShrink': tauShrink,
     'deadband': deadband,
-    'snapOutside': snapOutside,
-    'readout': readout.name,
-    'readoutTau': readoutTau,
     'minCutoff': minCutoff,
     'beta': beta,
   };
 
   factory AgcParams.fromJson(Map<String, dynamic> j) {
     const AgcParams d = AgcParams();
-    T pick<T extends Enum>(List<T> values, Object? name, T fallback) =>
-        values.where((T v) => v.name == name).firstOrNull ?? fallback;
     double number(String k, double fallback) =>
         (j[k] as num?)?.toDouble() ?? fallback;
     return AgcParams(
-      source: pick(RangeSource.values, j['source'], d.source),
-      lowPercentile: number('lowPercentile', d.lowPercentile),
-      highPercentile: number('highPercentile', d.highPercentile),
-      extremes: pick(ExtremeSource.values, j['extremes'], d.extremes),
-      headroomFraction: number('headroomFraction', d.headroomFraction),
-      headroomAbs: number('headroomAbs', d.headroomAbs),
-      motion: pick(ScaleMotion.values, j['motion'], d.motion),
-      tauExpand: number('tauExpand', d.tauExpand),
-      tauContract: number('tauContract', d.tauContract),
+      headroom: number('headroom', d.headroom),
+      spanBelow: number('spanBelow', d.spanBelow),
+      tauGrow: number('tauGrow', d.tauGrow),
+      tauShrink: number('tauShrink', d.tauShrink),
       deadband: number('deadband', d.deadband),
-      snapOutside: j['snapOutside'] as bool? ?? d.snapOutside,
-      readout: pick(ReadoutFilter.values, j['readout'], d.readout),
-      readoutTau: number('readoutTau', d.readoutTau),
       minCutoff: number('minCutoff', d.minCutoff),
       beta: number('beta', d.beta),
     );
   }
 }
 
-/// Smooths the automatic colour scale over time. Each end follows its
-/// per-frame target on its own, faster outwards than inwards by default,
-/// like a camera's automatic gain control.
+/// Smooths a range (a colour bar's ends) over time. Each end follows its
+/// per-frame target on its own with plain exponential smoothing, with its
+/// own time constant outwards and inwards, and waits inside a deadband.
 class DisplayAgc {
   final _End _low = _End(outwards: -1);
   final _End _high = _End(outwards: 1);
@@ -209,29 +100,28 @@ class DisplayAgc {
     _high.reset();
   }
 
-  /// Moves the scale towards [targetLow]..[targetHigh] (the readings, before
-  /// headroom and minimum span) over [dt] seconds and returns it.
+  /// Moves the range towards [targetLow]..[targetHigh] widened by [pad] on
+  /// each side and to at least [minSpan] (placed by [AgcParams.spanBelow])
+  /// over [dt] seconds, and returns it.
   (double, double) update(
     double targetLow,
     double targetHigh,
     double dt,
     AgcParams p, {
     double minSpan = 0,
+    double pad = 0,
   }) {
     if (targetLow > targetHigh) {
       (targetLow, targetHigh) = (targetHigh, targetLow);
     }
-    final double span = targetHigh - targetLow;
-    final double pad = span * p.headroomFraction + p.headroomAbs;
     double lo = targetLow - pad;
     double hi = targetHigh + pad;
     if (hi - lo < minSpan) {
-      final double mid = (hi + lo) / 2;
-      lo = mid - minSpan / 2;
-      hi = mid + minSpan / 2;
+      lo -= p.spanBelow.clamp(0.0, 1.0) * (minSpan - (hi - lo));
+      hi = lo + minSpan;
     }
-    _low.step(lo, targetLow, dt, p);
-    _high.step(hi, targetHigh, dt, p);
+    _low.step(lo, dt, p);
+    _high.step(hi, dt, p);
     return (_low.value!, _high.value!);
   }
 }
@@ -242,70 +132,36 @@ class _End {
   /// -1 for the low end (outwards is down), 1 for the high end.
   final int outwards;
   double? value;
-  double _velocity = 0;
   bool _moving = false;
 
   void reset() {
     value = null;
-    _velocity = 0;
     _moving = false;
   }
 
-  /// [target] includes headroom, [reading] is the bare value it came from.
-  void step(double target, double reading, double dt, AgcParams p) {
+  void step(double target, double dt, AgcParams p) {
     final double? v = value;
-    if (v == null || p.motion == ScaleMotion.none || dt <= 0) {
+    if (v == null || dt <= 0) {
       value = target;
-      _velocity = 0;
       return;
     }
-    // A reading outside the scale.
-    if (p.snapOutside && (reading - v) * outwards > 0) {
-      value = target;
-      _velocity = 0;
-      _moving = false;
-      return;
-    }
-    final double distance = (target - v).abs();
     if (!_moving) {
-      if (distance <= p.deadband) {
-        _velocity = 0;
-        return;
-      }
+      if ((target - v).abs() <= p.deadband) return;
       _moving = true;
     }
-    final bool expanding = (target - v) * outwards > 0;
-    final double tau = math.max(1e-3, expanding ? p.tauExpand : p.tauContract);
-    switch (p.motion) {
-      case ScaleMotion.none:
-        value = target;
-      case ScaleMotion.ema:
-        value = v + (target - v) * (1 - math.exp(-dt / tau));
-      case ScaleMotion.spring:
-        value = _smoothDamp(v, target, dt, tau);
-    }
+    final bool growing = (target - v) * outwards > 0;
+    final double tau = math.max(1e-3, growing ? p.tauGrow : p.tauShrink);
+    value = v + (target - v) * (1 - math.exp(-dt / tau));
     // Settled: wait for the next deadband crossing.
-    if ((target - value!).abs() < math.max(0.02, p.deadband * 0.1) &&
-        _velocity.abs() < 0.05) {
+    if ((target - value!).abs() < math.max(0.02, p.deadband * 0.1)) {
       _moving = false;
     }
-  }
-
-  /// Critically damped spring (the usual "SmoothDamp" integration), which
-  /// reaches about 60 % of a step after [tau] seconds.
-  double _smoothDamp(double current, double target, double dt, double tau) {
-    final double omega = 2 / tau;
-    final double x = omega * dt;
-    final double decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-    final double change = current - target;
-    final double temp = (_velocity + omega * change) * dt;
-    _velocity = (_velocity - omega * temp) * decay;
-    return target + (change + temp) * decay;
   }
 }
 
-/// Calms one temperature readout over time. NaN passes through and
-/// restarts the filter.
+/// Calms one temperature readout over time with a one-euro filter: heavy
+/// smoothing while the value is steady, little lag once it really moves.
+/// NaN passes through and restarts the filter.
 class Readout {
   double? _value;
   double _derivative = 0;
@@ -324,20 +180,11 @@ class Readout {
       _derivative = 0;
       return x;
     }
-    switch (p.readout) {
-      case ReadoutFilter.none:
-        _value = x;
-      case ReadoutFilter.ema:
-        _value =
-            prev +
-            (x - prev) * (1 - math.exp(-dt / math.max(1e-3, p.readoutTau)));
-      case ReadoutFilter.oneEuro:
-        // Derivative smoothed at 1 Hz, then a cutoff that rises with speed.
-        final double dx = (x - prev) / dt;
-        _derivative += (dx - _derivative) * _alpha(1.0, dt);
-        final double cutoff = p.minCutoff + p.beta * _derivative.abs();
-        _value = prev + (x - prev) * _alpha(cutoff, dt);
-    }
+    // Derivative smoothed at 1 Hz, then a cutoff that rises with speed.
+    final double dx = (x - prev) / dt;
+    _derivative += (dx - _derivative) * _alpha(1.0, dt);
+    final double cutoff = p.minCutoff + p.beta * _derivative.abs();
+    _value = prev + (x - prev) * _alpha(cutoff, dt);
     return _value!;
   }
 

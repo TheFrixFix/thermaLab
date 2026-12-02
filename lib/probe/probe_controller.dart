@@ -17,6 +17,7 @@ import '../t2s/t2s_frame.dart';
 import '../t2s/temperature_model.dart';
 import 'calibration_store.dart';
 import 'camera_connection.dart';
+import 'display_agc.dart';
 import 'frame_processor.dart';
 import 'measure_point.dart';
 import 'native_agc.dart';
@@ -305,6 +306,13 @@ class ProbeController extends ChangeNotifier {
       _view.setLayout(value, persist: persist);
 
   Future<void> setMinSpan(double value) => _view.setMinSpan(value);
+
+  /// Temporary: the tuning panel's reset, back to the default display AGC
+  /// parameters and minimum span.
+  Future<void> resetAgcDefaults() async {
+    await lab.setParams(const AgcParams());
+    await _view.setMinSpan(ViewSettings.defaultMinSpan);
+  }
 
   void setDisplaySource(DisplaySource source) =>
       _view.setDisplaySource(source);

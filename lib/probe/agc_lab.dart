@@ -17,7 +17,7 @@ class AgcLab {
 
   final void Function() notify;
 
-  static const String _prefsKey = 'devDisplayAgc';
+  static const String _prefsKey = 'devDisplayAgc2';
 
   AgcParams params = const AgcParams();
 

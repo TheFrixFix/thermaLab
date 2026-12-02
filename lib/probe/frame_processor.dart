@@ -92,7 +92,7 @@ class FrameProcessor {
   final Map<int, double> spotTemps = <int, double>{};
 
   /// Hottest/coldest reading of the latest frame before the readout
-  /// filter, in °C; what the scale aims at with [RangeSource.extremes].
+  /// filter (3x3 means), in °C; what the bar's ends aim at.
   double rawMinTemp = double.nan;
   double rawMaxTemp = double.nan;
 
@@ -163,7 +163,7 @@ class FrameProcessor {
     required (int, int)? point,
     required DisplaySource displaySource,
     required ScaleOptions scale,
-    AgcParams agc = AgcParams.legacy,
+    AgcParams agc = const AgcParams(),
     Map<int, (int, int)> spots = const <int, (int, int)>{},
   }) {
     final double now = _clock();
@@ -207,8 +207,6 @@ class FrameProcessor {
     final int n = f.width * f.height;
     int minC = 1 << 30;
     int maxC = -1;
-    int minI = 0;
-    int maxI = 0;
     double sum = 0;
     double sumSq = 0;
     final Uint32List histogram = Uint32List(kTableSize);
@@ -217,36 +215,22 @@ class FrameProcessor {
       histogram[v]++;
       sum += v;
       sumSq += v.toDouble() * v;
-      if (v < minC) {
-        minC = v;
-        minI = i;
-      }
-      if (v > maxC) {
-        maxC = v;
-        maxI = i;
-      }
+      if (v < minC) minC = v;
+      if (v > maxC) maxC = v;
     }
     final double mean = sum / n;
     final double std = math.sqrt(math.max(0, sumSq / n - mean * mean));
 
-    // Robust display range: low/high percentiles of the counts.
-    final int lowCount = percentile(histogram, n, agc.lowPercentile);
-    final int highCount = percentile(histogram, n, agc.highPercentile);
+    // Robust count range, for the scale of the count displays.
+    final int lowCount = percentile(histogram, n, 0.005);
+    final int highCount = percentile(histogram, n, 0.995);
 
-    // Hottest/coldest reading: single pixel or 3x3 mean.
-    int hotI = maxI;
-    int coldI = minI;
-    int hotCount = maxC;
-    int coldCount = minC;
-    if (agc.extremes == ExtremeSource.box3) {
-      final b = boxExtremes(counts, f.width, f.height);
-      hotI = b.maxIndex;
-      coldI = b.minIndex;
-      hotCount = b.maxCount;
-      coldCount = b.minCount;
-    }
-    rawMinTemp = t.lookup(coldCount);
-    rawMaxTemp = t.lookup(hotCount);
+    // Hottest/coldest reading: 3x3 mean, the same spot size as points.
+    final b = boxExtremes(counts, f.width, f.height);
+    final int hotI = b.maxIndex;
+    final int coldI = b.minIndex;
+    rawMinTemp = t.lookup(b.minCount);
+    rawMaxTemp = t.lookup(b.maxCount);
 
     final (int, int) center = (f.width ~/ 2, f.height ~/ 2);
     final int centerCount = spotCount(counts, f.width, f.height, center);
@@ -258,33 +242,28 @@ class FrameProcessor {
     final bool showTemp =
         displaySource == DisplaySource.temperature &&
         !t.lookup(centerCount).isNaN;
-    double low;
-    double high;
     if (scale.fixedScale && scale.fixedMax > scale.fixedMin) {
-      low = scale.fixedMin;
-      high = scale.fixedMax;
+      scaleLow = scale.fixedMin;
+      scaleHigh = scale.fixedMax;
       displayAgc.reset();
-    } else {
-      final bool byExtremes = agc.source == RangeSource.extremes;
-      final double targetLow = byExtremes ? rawMinTemp : t.lookup(lowCount);
-      final double targetHigh = byExtremes ? rawMaxTemp : t.lookup(highCount);
-      if (targetLow.isNaN || targetHigh.isNaN) {
-        // Keep the last scale; without one, let NaN show as before.
-        (low, high) = displayAgc.initialised
-            ? (displayAgc.low, displayAgc.high)
-            : (targetLow, targetHigh);
-      } else {
-        (low, high) = displayAgc.update(
-          targetLow,
-          targetHigh,
-          dt,
-          agc,
-          minSpan: scale.minSpan,
-        );
+    } else if (rawMinTemp.isNaN || rawMaxTemp.isNaN) {
+      // Keep the last scale; without one, let NaN show as before.
+      if (!displayAgc.initialised) {
+        scaleLow = rawMinTemp;
+        scaleHigh = rawMaxTemp;
       }
+    } else {
+      final (double lo, double hi) = displayAgc.update(
+        rawMinTemp,
+        rawMaxTemp,
+        dt,
+        agc,
+        minSpan: scale.minSpan,
+        pad: agc.headroom,
+      );
+      scaleLow = lo;
+      scaleHigh = hi;
     }
-    scaleLow = low;
-    scaleHigh = high;
     _trackExtremes(counts, f.width, t, hotI, coldI);
 
     double calm(Readout r, double x) => r.update(x, dt, agc);
@@ -315,8 +294,8 @@ class FrameProcessor {
       hottest: (hotI % f.width, hotI ~/ f.width),
       coldest: (coldI % f.width, coldI ~/ f.width),
       nanCount: t.nanCount,
-      scaleLow: showTemp ? low : lowCount.toDouble(),
-      scaleHigh: showTemp ? high : highCount.toDouble(),
+      scaleLow: showTemp ? scaleLow : lowCount.toDouble(),
+      scaleHigh: showTemp ? scaleHigh : highCount.toDouble(),
     );
 
     final Uint16List shown = displaySource == DisplaySource.rawCounts

@@ -13,88 +13,51 @@ const double dt = 0.04; // 25 fps
 
 void main() {
   group('DisplayAgc', () {
-    test('legacy jumps to the target and keeps the minimum span', () {
-      final DisplayAgc r = DisplayAgc();
-      expect(r.update(20, 24, dt, AgcParams.legacy, minSpan: 10), (
-        17.0,
-        27.0,
-      ));
-      expect(r.update(10, 40, dt, AgcParams.legacy, minSpan: 10), (
+    const AgcParams still = AgcParams(deadband: 0);
+
+    test('first frame jumps to the target, padded', () {
+      expect(DisplayAgc().update(20, 30, dt, still, pad: 0.5), (19.5, 30.5));
+    });
+
+    test('minimum span puts the spare room mostly above', () {
+      // 4 °C scene, 10 °C span: 6 °C spare, 20 % of it below.
+      final (double lo, double hi) = DisplayAgc().update(
+        20,
+        24,
+        dt,
+        still,
+        minSpan: 10,
+      );
+      expect(lo, closeTo(18.8, 1e-9));
+      expect(hi, closeTo(28.8, 1e-9));
+      // Wider than the span: unchanged.
+      expect(DisplayAgc().update(10, 40, dt, still, minSpan: 10), (
         10.0,
         40.0,
       ));
     });
 
-    test('headroom widens the target on both sides', () {
-      final (double lo, double hi) = DisplayAgc().update(
-        20,
-        30,
-        dt,
-        const AgcParams(headroomFraction: 0.1, headroomAbs: 0.5),
-      );
-      expect(lo, closeTo(18.5, 1e-9));
-      expect(hi, closeTo(31.5, 1e-9));
-    });
-
-    test('expands faster than it contracts', () {
-      const AgcParams p = AgcParams(
-        headroomFraction: 0,
-        headroomAbs: 0,
-        deadband: 0,
-        tauExpand: 0.5,
-        tauContract: 3,
-      );
+    test('grows faster than it shrinks', () {
+      const AgcParams p = AgcParams(deadband: 0, tauGrow: 0.3, tauShrink: 0.9);
       final DisplayAgc up = DisplayAgc()..update(20, 30, dt, p);
       final DisplayAgc down = DisplayAgc()..update(20, 30, dt, p);
-      for (int i = 0; i < 25; i++) {
-        up.update(20, 40, dt, p); // 1 s
+      for (int i = 0; i < 8; i++) {
+        up.update(20, 40, dt, p); // 0.32 s
         down.update(20, 25, dt, p);
       }
       final double upShare = (up.high - 30) / 10;
       final double downShare = (30 - down.high) / 5;
-      expect(upShare, greaterThan(0.8));
-      expect(downShare, lessThan(0.5));
-      expect(downShare, greaterThan(0));
-    });
-
-    test('spring does not overshoot', () {
-      const AgcParams p = AgcParams(
-        headroomFraction: 0,
-        headroomAbs: 0,
-        deadband: 0,
-      );
-      final DisplayAgc r = DisplayAgc()..update(20, 30, dt, p);
-      for (int i = 0; i < 250; i++) {
-        r.update(20, 40, dt, p);
-        expect(r.high, lessThanOrEqualTo(40 + 1e-9));
-      }
-      expect(r.high, closeTo(40, 0.05));
+      expect(upShare, closeTo(1 - math.exp(-0.32 / 0.3), 1e-9));
+      expect(downShare, closeTo(1 - math.exp(-0.32 / 0.9), 1e-9));
     });
 
     test('deadband ignores small changes', () {
-      const AgcParams p = AgcParams(
-        headroomFraction: 0,
-        headroomAbs: 0,
-        deadband: 0.5,
-      );
+      const AgcParams p = AgcParams(deadband: 0.5);
       final DisplayAgc r = DisplayAgc()..update(20, 30, dt, p);
       for (int i = 0; i < 100; i++) {
         r.update(20 + (i.isEven ? 0.3 : -0.3), 30.4, dt, p);
       }
       expect((r.low, r.high), (20.0, 30.0));
-    });
-
-    test('snapOutside jumps when a reading leaves the scale', () {
-      const AgcParams p = AgcParams(
-        headroomFraction: 0,
-        headroomAbs: 1,
-        snapOutside: true,
-      );
-      final DisplayAgc r = DisplayAgc()..update(20, 30, dt, p);
-      r.update(20, 30.5, dt, p); // inside the headroom: glides
-      expect(r.high, lessThan(31.5));
-      r.update(20, 35, dt, p);
-      expect(r.high, 36.0);
     });
   });
 
@@ -118,7 +81,7 @@ void main() {
 
     test('NaN passes through and restarts', () {
       final Readout r = Readout();
-      const AgcParams p = AgcParams(readout: ReadoutFilter.ema);
+      const AgcParams p = AgcParams();
       r.update(20, dt, p);
       expect(r.update(double.nan, dt, p).isNaN, isTrue);
       expect(r.update(30, dt, p), 30);
@@ -142,17 +105,20 @@ void main() {
   });
 
   group('FrameProcessor with display AGC', () {
-    test('scale contains the hottest and coldest readings', () {
+    /// Runs [frames] frames of [count] through a processor with [agc].
+    FrameProcessor runFrames(
+      int w,
+      int h,
+      int Function(int x, int y) count,
+      AgcParams agc, {
+      int frames = 10,
+    }) {
       double now = 0;
       final FrameProcessor p = FrameProcessor(clock: () => now);
-      // 16x8 ramp, 20.00 .. 26.35 °C, one hot pixel of 40 °C.
-      for (int i = 0; i < 10; i++) {
+      for (int i = 0; i < frames; i++) {
         now += dt;
         p.process(
-          tinyFrame(16, 8, (int x, int y) {
-            if (x == 8 && y == 4) return linearCountFor(40);
-            return 1200 + y * 16 + x;
-          }),
+          tinyFrame(w, h, count),
           settings: v1,
           correction: null,
           anchorToModel: true,
@@ -166,10 +132,22 @@ void main() {
             fixedMax: autoScale.fixedMax,
             minSpan: 0,
           ),
-          agc: const AgcParams(readout: ReadoutFilter.none),
+          agc: agc,
           spots: <int, (int, int)>{7: (0, 0)},
         );
       }
+      return p;
+    }
+
+    bool hotPatch(int x, int y, int cx, int cy) =>
+        (x - cx).abs() <= 1 && (y - cy).abs() <= 1;
+
+    test('scale contains the hottest and coldest readings', () {
+      // 16x8 ramp, 20.00 .. 26.35 °C, a 3x3 hot patch of 40 °C.
+      final FrameProcessor p = runFrames(16, 8, (int x, int y) {
+        if (hotPatch(x, y, 8, 4)) return linearCountFor(40);
+        return 1200 + y * 16 + x;
+      }, const AgcParams());
       final FrameStats s = p.stats!;
       expect(s.hottest, (8, 4));
       expect(s.minTemp, greaterThanOrEqualTo(p.scaleLow));

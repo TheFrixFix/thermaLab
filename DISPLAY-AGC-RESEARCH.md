@@ -8,15 +8,7 @@ Open the panel with the **sliders button** at the top right of the main screen; 
 
 ## Controls
 
-### Presets
-
-| Preset | What it does |
-|---|---|
-| Old | Behaviour before this branch: scale from the 0.5 %/99.5 % temperatures of each frame, no smoothing, single-pixel labels |
-| Default | The new defaults listed below |
-| Slow AGC | Lazier scale: widens in 1.5 s, narrows in 6 s, ignores changes under 0.5 °C |
-| Snap out | Scale jumps outwards at once when a reading leaves it, narrows in 4 s, 12 % headroom |
-| EMA only | Plain smoothing (time constant 1 s) for scale and readouts, no deadband |
+The panel holds only the parameters of the chosen method (see *Conclusion*): a linear colour scale from the coldest to the hottest reading, a minimum span placed low, exponential smoothing and the one-euro readout filter. **Reset to defaults** sets all of them, including the minimum span, back to the defaults below.
 
 ### Live numbers (read only)
 
@@ -34,53 +26,52 @@ Open the panel with the **sliders button** at the top right of the main screen; 
 - **Show test points**: draws M and A–D on the image so you can aim the camera before recording. They are always shown while any recording runs, together with a red REC badge at the top of the main screen that names the running recordings and their time. Recordings keep running when the panel is closed; reopen it to stop them.
 - **Record raw frames / Stop raw recording**, with **5 fps / 10 fps / all**: saves complete frames (the camera's picture and its own temperatures exactly as received, plus the app's temperatures, scale and markers) for offline analysis. Each frame is about 300 KB, so 40 s at 5 fps is about 60 MB; "all" keeps every frame. When it stops, a dialog shows the folder on the phone and the adb command to copy it. All three recorders can run at the same time.
 
-### Scale target: what the bar aims at
+### Scale: what the bar spans
+
+The bar is linear and ends at the hottest and coldest 3×3 average.
 
 | Control | Meaning | Default |
 |---|---|---|
-| percentile / extremes | Aim at percentiles of all pixels, or at the hottest and coldest readings (keeps the labels inside the bar) | extremes |
-| Low / High percentile | Cut-offs for "percentile" mode | 0.5 % / 99.5 % |
-| pixel / box3 | Hottest/coldest as a single pixel (noisy) or the most extreme 3×3 average (same as point readings) | box3 |
-| Headroom, share of span | Extra room beyond the readings on each side, as a share of their spread | 8 % |
-| Headroom, fixed | Extra room in °C on each side, added on top | 0.3 °C |
-| Minimum span | The bar is never narrower than this. This is the app's normal setting, also used outside the panel | (unchanged) |
+| Headroom beyond hottest/coldest | Room beyond the hottest and coldest reading, so they stay on the bar while an end waits inside the deadband | 0.3 °C |
+| Minimum span | The bar is never narrower than this. This is the app's normal setting, also on the settings page | 5 °C |
+| Spare room below a narrow scene | When the scene is narrower than the minimum span, the share of the spare room below it; the rest goes above | 20 % |
 
 ### Scale motion: how the bar's ends move
 
+Each end follows its target with plain exponential smoothing.
+
 | Control | Meaning | Default |
 |---|---|---|
-| none / ema / spring | Jump every frame; plain smoothing (fast start, slow finish); or a spring that eases in and out without overshoot | spring |
-| Time constant outwards | Response time while an end widens | 0.5 s |
-| Time constant inwards | Response time while an end narrows | 3 s |
+| Time to grow | Time constant while an end moves outwards | 0.3 s |
+| Time to shrink | Time constant while an end moves inwards | 0.9 s |
 | Deadband | An end stays put until its target is this far away | 0.3 °C |
-| Jump out when a reading leaves the scale | Widen instantly instead of gliding when something leaves the bar | off |
 
 ### Readouts: hottest, coldest, centre and measurement points
 
+One-euro filter: calm while the value is steady, fast once it really moves.
+
 | Control | Meaning | Default |
 |---|---|---|
-| none / ema / oneEuro | Raw values; smoothing with a fixed delay; or a one-euro filter that is calm while steady and fast once the value really moves | oneEuro |
-| Time constant | Response time for ema | 0.5 s |
-| Cutoff while steady | How calm oneEuro is when nothing changes; lower is calmer but slower | 0.4 Hz |
-| Speed response (beta) | How much oneEuro speeds up on real changes; higher means less lag but more jitter | 0.3 |
+| Cutoff while steady | Lower is calmer but slower | 0.4 Hz |
+| Speed response (beta) | How much it speeds up on real changes; higher means less lag but more jitter | 0.3 |
 
 ## How to test
 
-**Before and after.** Point the camera at a still scene and switch between the *Old* and *Default* presets. Watch the numbers on the colour bar and the hottest/coldest labels. With *Default*, the labels should stay inside the bar, and the bar's numbers should change slowly or not at all.
+**Still scene.** Point the camera at a still scene. Watch the numbers on the colour bar and the hottest/coldest labels: the labels should stay inside the bar, and the bar's numbers should change slowly or not at all.
 
 **Readout noise.** Aim at an evenly warm wall and watch the centre reading. Lower *Cutoff while steady* until the value stops flickering, then raise *beta* until a hand passing in front still shows up quickly.
 
 **Responsiveness.** Bring a hot object (a mug of hot water, a hand) into the view and take it away again:
 
-- The bar should widen within about a second and must not leave the hot spot off the scale for long. If it does, shorten *Time constant outwards*, add headroom or turn on *Jump out*.
-- After the object leaves, the bar should narrow gently. If narrowing is too slow or too fast, adjust *Time constant inwards*. If the bar keeps moving slightly on a still scene, raise the *Deadband*.
+- The bar should widen within about a second and must not leave the hot spot off the scale for long. If it does, shorten *Time to grow* or add headroom.
+- After the object leaves, the bar should narrow gently. If narrowing is too slow or too fast, adjust *Time to shrink*. If the bar keeps moving slightly on a still scene, raise the *Deadband*.
 
 **Against the camera's own gain control (Tiny1-C).**
 
 1. Turn on *Show the camera's own picture* and repeat the hot-object test. This shows how quickly and smoothly the camera adapts by itself. Switch back and compare the feel.
 2. Record a step test: aim at a wall, start recording, wait about 10 s, hold a hot object in view for about 10 s, remove it, wait about 15 s, stop.
 3. In the CSV, plot over time `scale_low` and `scale_high` (the app's bar) against `t_at_dark` and `t_at_bright` (the camera's range). Compare how long each takes to rise and to settle. Also plot `read_max` against `raw_max` to see how much the readout filter calms the hottest reading and how much delay it adds.
-4. Record one test per preset or setting change, so the files can be compared side by side. Each file's first line holds the parameters it was recorded with.
+4. Record one test per setting change, so the files can be compared side by side. Each file's first line holds the parameters it was recorded with.
 
 **Point test: the camera's mapping against the app's (Tiny1-C).** The step test shows the camera's range as a whole; the point test shows how the camera turns individual temperatures into brightness, and how that changes while the scene changes.
 
@@ -90,7 +81,7 @@ Open the panel with the **sliders button** at the top right of the main screen; 
 4. Gain response: for each fixed spot, plot `t`, `cam_y` and `app_luma` over time. The spot's temperature stays the same, so any change in brightness is the gain control reacting to the hot object. Compare how far and how fast each picture moves, both when the object appears and when it leaves.
 5. Mapping: for one moment, plot `cam_y` against `t` for all seven spots, and `app_lvl` against `t` next to it. This shows whether the camera's mapping is linear and where it puts black and white. Repeat for a moment while the hot object is in view.
 6. Headroom: `hot_cam_y` and `cold_cam_y` show how close to full white and full black the camera puts the hottest and coldest spot. Compare with `hot_app_lvl` and `cold_app_lvl`, which sit below 255 and above 0 by the app's headroom.
-7. Repeat with the presets you want to compare. The camera's columns are a fixed baseline, so the app's columns can be compared across files.
+7. Repeat with the settings you want to compare. The camera's columns are a fixed baseline, so the app's columns can be compared across files.
 
 **Raw recording and analysis: the full picture.** The CSV tests sample a few spots; a raw recording keeps every pixel, so the camera's mapping can be fitted over the whole image and new questions answered later from the same data.
 
@@ -107,7 +98,7 @@ Open the panel with the **sliders button** at the top right of the main screen; 
 5. `--step` sets how large a jump (°C within 0.5 s) counts as a step (default 2); `--stride` sets on how many frames the mapping models are fitted (default about 100 frames).
 6. To see what other mappings would look like, run `uv run tools/agc_compare.py <folder>`. It draws single frames side by side: the camera's own picture, *Old*, linear scales on the extremes and on the 1 %/99 % temperatures (with and without a 6.5 °C minimum span placed low), a knee (the 1 %/99 % scale over the middle 80 % of the range, the outliers out to the extremes squeezed into the top and bottom 10 %), plateau equalisation (50 px, and 20 px with the camera's contrast limit), full equalisation, and two versions with edge sharpening. A last panel plots brightness against temperature for each. Without options it picks a typical plain moment, the hottest and the coldest; `--at 5,15,40` picks the times in seconds. It writes compare_<time>s.png into `<folder>/analysis`. Each picture is that frame alone, with no smoothing over time.
 
-How to read the step times: the 63 % time of a range row is its time constant, the number to match with the app's *Time constant outwards* and *inwards*. The camera's range is read off its measured curve where brightness reaches about 5 % and 95 %, so it works for any curve shape. The spot rows show the visible brightness change at spots whose temperature did not change; they are the most direct measure of what you see. Steps only count when the scene then stays put for at least 1.5 s.
+How to read the step times: the 63 % time of a range row is its time constant, the number to match with the app's *Time to grow* and *Time to shrink*. The camera's range is read off its measured curve where brightness reaches about 5 % and 95 %, so it works for any curve shape. The spot rows show the visible brightness change at spots whose temperature did not change; they are the most direct measure of what you see. Steps only count when the scene then stays put for at least 1.5 s.
 
 What the raw recording still does not cover: settings inside the camera module (gain mode, brightness, contrast) are not read, so note them yourself if you change them in another app. The camera's own sharpening and noise filtering shift individual pixels; fitting over the whole image averages this out but does not separate it from the gain control.
 
@@ -115,7 +106,7 @@ What the raw recording still does not cover: settings inside the camera module (
 
 ## Findings
 
-Six raw recordings with an InfiRay P2 Pro, all on 1 Dec 2026 with the *Default* settings, the *White hot* palette and lens shading correction off (so the app's temperatures match the uncorrected ones the camera's gain control works with). Each folder in testing_data has a _TEST-INFO.md with notes on the take.
+Six raw recordings with an InfiRay P2 Pro, all on 1 Dec 2026 with the *Default* settings of the time (scale on the extremes with 8 % plus 0.3 °C headroom, a spring of 0.5 s outwards and 3 s inwards, minimum span 2.2 °C), the *White hot* palette and lens shading correction off (so the app's temperatures match the uncorrected ones the camera's gain control works with). Each folder in testing_data has a _TEST-INFO.md with notes on the take.
 
 | Recording | What | Length |
 |---|---|---|
@@ -253,12 +244,22 @@ Earlier replay of the motion on the mug and ice pack recording (error at the fiv
 - Headroom (the app's *Default*): small rises fit without clipping and the markers sit visibly inside the bar, but the picture is flatter.
 - With a percentile target headroom has little point: the target already clips the extremes on purpose, as the camera does. On narrow scenes the minimum span leaves plenty of room anyway.
 
+### The P2 Pro's own app
+
+Photos taken on 1 Dec 2026 with the camera maker's app, of the same desk scene (copies in testing_data/p2pro_app_20261201), plus a screenshot of a message it shows:
+
+- **The colour bar switches the mapping.** In a colour palette (iron) the app can show a temperature bar with its low and high end ("Scale", with a lock icon to fix the range). Without it, about half of the picture sits in the coldest tenth of the palette; with it, the cooler half spreads over the first three tenths (cabinet from 0.00 to 0.11 of the palette, floor from 0.16 to 0.22), while warm areas hardly move. Measured by matching each pixel to the nearest colour on the bar.
+- **The bar ends at the scene's extremes.** It read 62.9–86.9 °F while a measuring box over most of the scene read 63.0–86.4 °F, its maximum outside the box on the warmer laptop keys: little or no headroom.
+- **No bar in the greyscale palettes.** In white hot and black hot the app refuses it: "Isotherm scale not available in Black-hot or White-hot status". There it shows the camera's own picture, made by the camera's gain control (the same picture as in the recordings above), and since that mapping is not linear and not known to the app, it cannot label it with temperatures. The white-hot photo has the camera's smooth, low-contrast look and markers, but no bar.
+
+So the maker's app has two modes: without a bar, the camera's own gain control (probably just recoloured in colour palettes); with a bar, its own linear mapping from the coldest to the hottest point. It never shows a temperature bar next to the camera's non-linear mapping, which supports both the linear scale and the extremes as its ends. Caveat: two handheld JPEGs, so the camera moved a little between them, and the colour matching is approximate; the same pair with the camera resting still, or a raw recording, would confirm that the bar mode is exactly linear.
+
 ### Where the app should differ from the camera
 
 Matching the camera was the way to find good settings, not the goal. Some of its habits suit a camera that shows no colour bar or temperatures, which the app does:
 
 - **Linear instead of plateau equalisation**, for the reasons above.
-- **The hottest and coldest marker inside the bar.** The camera clips a small object to full white or black, which hides all detail inside it; in the app that reads as a contradiction (a 64 °C marker on a bar that ends at 25 °C). Two simple ways out, not yet decided: the 3×3 extremes as the target, or the knee, which keeps the 1–99 % scale over most of the range and squeezes the outliers into its ends.
+- **The hottest and coldest marker inside the bar.** The camera clips a small object to full white or black, which hides all detail inside it; in the app that reads as a contradiction (a 64 °C marker on a bar that ends at 25 °C). The bar therefore ends at the hottest and coldest 3×3 average. A knee (the 1–99 % scale over most of the bar, the outliers squeezed into its ends) was tried as an alternative and dropped: it only helps with objects under 1 % of the picture, needs an uneven bar and more code, and leaves part of the bar unused on most scenes. The P2 Pro's own app also uses a plain linear bar between the extremes (see *The P2 Pro's own app*).
 - **A smaller minimum span than the camera's 6.5 °C.** The camera's limit is what makes a flat wall smooth, but it also hides what an app should show: a draught at a window, studs behind plaster, a fading handprint. About 5 °C is a compromise. The span hardly changes the match with the camera between 5.5 and 7.5 °C, and going much lower shows the sensor noise the camera filters out. The low placement stays: warm things, the usual thing people look for, show bright at once without the scale moving.
 - **Shrink slower than grow.** The camera adapts in about 0.3 s both ways, so a hot object moving in and out at the edge of the view makes the whole picture brighten and darken with it. Shrinking in about 0.9 s steadies the picture, keeps the extremes inside the bar more often and costs little against the camera (spot error 22.4 for 0.3 s out and 1 s in, against 20.0 for 0.3 s both ways).
 - **Edge sharpening only as an option.** It is much of the camera's crisp look, but it adds light and dark halos around hot objects that are not temperature differences, and it boosts noise.
@@ -269,25 +270,22 @@ Proposed display AGC: a linear colour bar that takes over the camera's habits th
 
 - **Mapping: linear.** Not plateau equalisation: its extra detail comes at the price of colours that no longer mean a fixed temperature, within a picture, between photos or over time (see *Problems with plateau equalisation*).
 - **Minimum span 5 °C, narrow scenes placed low.** When the scene is narrower, 20 % of the spare room goes below it and 80 % above, so a plain wall is a calm dark grey instead of a bright, noisy picture. This is the largest single improvement. 5 °C is a little below the camera's 6.5 °C, so small differences on plain surfaces stay visible. The minimum span stays a user setting; 5 °C becomes its default.
-- **Target: the 3×3 extremes or the knee, still to be decided** (see *Open questions*). Both keep the hottest and coldest marker inside the bar. No headroom with the knee; with the extremes, little or none.
+- **Target: the hottest and coldest 3×3 average, with 0.3 °C of headroom** (the same as the deadband), so the markers stay on the bar while an end waits inside the deadband. The cost: a tiny hot or cold object stretches the whole scale and the background darkens or brightens with it, less so with the wider minimum span. The P2 Pro's own app does the same when it shows a temperature bar.
 - **Motion:** plain smoothing (ema), 0.3 s while an end grows and 0.9 s while it shrinks, a 0.3 °C deadband, no jump-out. Growing as fast as the camera keeps the extremes in the bar during pans; shrinking a little slower stops the picture pumping when something moves in and out at the edge of the view.
 - **Readouts:** keep the one-euro filter; these recordings do not test it.
 - **Maybe later:** edge sharpening as an option, not the default.
+- **To consider: capped plateau equalisation while the colour scale is hidden.** When the colour bar is not shown, nothing on screen claims that a colour means a temperature, so the picture could use the capped plateau equalisation (20 px, with the camera's contrast limit) to show more detail around large hot or cold objects, as the camera and the P2 Pro's own app do. As soon as the colour bar is shown, it switches to the linear scale above, so the bar's numbers stay true. An advanced setting would turn this off; off means always linear. Open points before building it: how the switch looks when the bar is turned on or off (a smooth blend or an instant change), whether photos and videos follow what is on screen, and noise in flat areas, since the app does not filter noise as the camera does.
 
 ## Open questions
 
-1. **Knee or extremes.** Both are linear and keep the markers inside the bar; they differ in what a small object does to the rest of the picture.
-   - Extremes: the bar always ends at the hottest and coldest 3×3 average. Simple and the bar stays evenly linear, but a tiny hot or cold object stretches the whole scale, so the background jumps. The app as recorded, which aims at the extremes with a 2.2 °C span and headroom, moved the wall from about 125 to 180–210 with the ice cube and from about 110 to 24 with the flame. The wider span softens this but does not remove it (ice cube: mean difference to the camera 19.5 against 5.1 for the 1–99 % scale).
-   - Knee: the 1–99 % scale over the middle 80 % of the range and the outliers squeezed into the top and bottom 10 %. The background stays almost where the camera keeps it and the object keeps some detail, but the two ends of the bar have a different scale from the middle, and it only differs from the plain 1–99 % scale for objects under 1 % of the picture.
-   - Test: put the knee in the panel as a target option, then repeat the ice cube and flame takes (small objects), the mug take (large object) and a slow pan, once with each target. Judge how much the background jumps when the object comes in, whether the object's own detail is visible, whether the squeezed ends of the bar read clearly, and how both feel while panning. `tools/agc_compare.py` already draws the knee on existing recordings for a first look.
-2. **The camera's own settings.** Gain mode (high or low), brightness, contrast and edge sharpening are not recorded. The contrast limit and the low placement of narrow scenes may well be these settings at their defaults; if they are changed in another app, the numbers above may shift. Note them if they change.
-3. **Shutter calibration.** The camera's periodic shutter (FFC) briefly freezes the picture and shifts temperatures. No recording shows yet how the camera's or the app's AGC reacts to it.
-4. **Readout filter.** Not assessed by these recordings; the *Readout noise* test above covers it.
-5. **Analysis tool on narrow scenes.** agc_analysis.py reads the camera's range where its brightness reaches 5 % and 95 %. On scenes narrower than about 6.5 °C the camera never gets there, so that estimate is meaningless (spikes in ranges.png of the pan, huge "headroom" for the flat-wall takes). The numbers above for those recordings come from the pictures directly; the tool still needs a fix.
+1. **The camera's own settings.** Gain mode (high or low), brightness, contrast and edge sharpening are not recorded. The contrast limit and the low placement of narrow scenes may well be these settings at their defaults; if they are changed in another app, the numbers above may shift. Note them if they change.
+2. **Shutter calibration.** The camera's periodic shutter (FFC) briefly freezes the picture and shifts temperatures. No recording shows yet how the camera's or the app's AGC reacts to it.
+3. **Readout filter.** Not assessed by these recordings; the *Readout noise* test above covers it.
+4. **Analysis tool on narrow scenes.** agc_analysis.py reads the camera's range where its brightness reaches 5 % and 95 %. On scenes narrower than about 6.5 °C the camera never gets there, so that estimate is meaningless (spikes in ranges.png of the pan, huge "headroom" for the flat-wall takes). The numbers above for those recordings come from the pictures directly; the tool still needs a fix.
 
 ## Where the code is
 
-- `lib/probe/display_agc.dart`: the scale target, its motion and the readout filters. This part stays.
+- `lib/probe/display_agc.dart`: the scale's parameters, its motion and the readout filter. This part stays.
 - `lib/probe/agc_lab.dart`, `lib/probe/native_agc.dart`, `lib/probe/raw_recorder.dart`, `lib/app/agc_panel.dart`: the temporary panel, the comparison with the camera's own picture and the recorders. These go away once the defaults are settled.
 - `tools/agc_analysis.py`: the analysis of raw recordings.
 - `tools/agc_compare.py`: side-by-side pictures of candidate mappings on a raw recording.
