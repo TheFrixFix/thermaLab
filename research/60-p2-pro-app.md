@@ -1,0 +1,9 @@
+# Display AGC: the P2 Pro's own app
+
+Photos taken on 1 Dec 2026 with the camera maker's app, of the same desk scene (copies in testing_data/p2pro_app_20261201), plus a screenshot of a message it shows:
+
+- **The colour bar switches the mapping.** In a colour palette (iron) the app can show a temperature bar with its low and high end ("Scale", with a lock icon to fix the range). Without it, about half of the picture sits in the coldest tenth of the palette; with it, the cooler half spreads over the first three tenths (cabinet from 0.00 to 0.11 of the palette, floor from 0.16 to 0.22), while warm areas hardly move. Measured by matching each pixel to the nearest colour on the bar.
+- **The bar ends at the scene's extremes.** It read 62.9–86.9 °F while a measuring box over most of the scene read 63.0–86.4 °F, its maximum outside the box on the warmer laptop keys: little or no headroom.
+- **No bar in the greyscale palettes.** In white hot and black hot the app refuses it: "Isotherm scale not available in Black-hot or White-hot status". There it shows the camera's own picture, made by the camera's gain control (the same picture as in the recordings, see [40-camera-agc.md](40-camera-agc.md)), and since that mapping is not linear and not known to the app, it cannot label it with temperatures. The white-hot photo has the camera's smooth, low-contrast look and markers, but no bar.
+
+So the maker's app has two modes: without a bar, the camera's own gain control (probably just recoloured in colour palettes); with a bar, its own linear mapping from the coldest to the hottest point. It never shows a temperature bar next to the camera's non-linear mapping, which supports both the linear scale and the extremes as its ends. Caveat: two handheld JPEGs, so the camera moved a little between them, and the colour matching is approximate; the same pair with the camera resting still, or a raw recording, would confirm that the bar mode is exactly linear.

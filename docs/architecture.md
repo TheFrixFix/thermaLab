@@ -108,6 +108,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `tools/make_icon.py` | Generates the app icon |
 | `tools/agc_analysis.py` | Development: analyses a raw recording: the camera's brightness-to-temperature mapping (linear stretch, full and plateau histogram equalisation), headroom, stability on still scenes and step response times, for the camera, the app and the app before display AGC (replayed). A uv script that declares its own dependencies |
 | `tools/agc_compare.py` | Development: draws single frames of a raw recording side by side, the camera's own picture next to candidate mappings (linear variants including a knee that squeezes outliers into the ends, plateau and full histogram equalisation, edge sharpening) computed from the recorded temperatures, to judge them by eye. Reuses the loader of agc_analysis.py |
+| `research/` | Development: the display AGC research notes, numbered in reading order, and in research/tools the uv scripts and the Dart benchmark behind the noise and shutter findings. Not part of the app |
 
 ## Where to change things
 

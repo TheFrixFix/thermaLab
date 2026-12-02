@@ -1,0 +1,8 @@
+# Display AGC: open questions
+
+1. **The camera's own settings.** Gain mode (high or low), brightness, contrast and edge sharpening are not recorded. The contrast limit and the low placement of narrow scenes may well be these settings at their defaults; if they are changed in another app, the numbers above may shift. Note them if they change.
+2. **Shutter calibration on Xtherm cameras.** Answered for the P2 Pro in [70-noise-and-shutter.md](70-noise-and-shutter.md): the app's AGC rides through it. Still open: whether a V1 Xtherm camera sends shutter frames while the shutter is closed, which would make the bar shrink and recover over about 1.3 s.
+3. **Readout filter.** Not assessed by these recordings; the *Readout noise* test in [30-how-to-test.md](30-how-to-test.md) covers it.
+4. **Analysis tool on narrow scenes.** agc_analysis.py reads the camera's range where its brightness reaches 5 % and 95 %. On scenes narrower than about 6.5 °C the camera never gets there, so that estimate is meaningless (spikes in ranges.png of the pan, huge "headroom" for the flat-wall takes). The numbers in [40-camera-agc.md](40-camera-agc.md) for those recordings come from the pictures directly; the tool still needs a fix.
+5. **Noise over time on a still scene.** No recording holds still at 25 fps, so how much a filter over time calms a still picture is not measured. A still wall recorded with "all" frames would answer it.
+6. **Noise of the Xtherm cameras.** All noise numbers come from one P2 Pro on one day. The filter's threshold should follow each camera's measured noise; Xtherm recordings would check that.
