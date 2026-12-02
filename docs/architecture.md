@@ -77,7 +77,8 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `calibration_store.dart` | `CalibrationStore`: lens shading and one-point calibration per camera: measuring, loading, saving, resetting |
 | `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, colour scale, hottest/coldest markers. No Flutter or USB, unit tested |
 | `display_agc.dart` | `AgcParams`, `DisplayAgc`, `Readout`: the automatic colour scale over time (target with headroom, per-end smoothing, faster outwards than inwards, deadband) and the readout filters (EMA, one-euro). Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
-| `native_agc.dart` | Development: the Tiny1-C camera's own picture (its built-in gain control) as a baseline: decoding it, estimating which temperatures it shows as dark and bright, and `AgcRecorder` for step-test CSVs |
+| `native_agc.dart` | Development: the Tiny1-C camera's own picture (its built-in gain control) as a baseline: decoding it, estimating which temperatures it shows as dark and bright, `AgcRecorder` for step-test CSVs, and `PointRecorder` for point-test CSVs that sample both pictures at fixed spots and at the hottest and coldest marker |
+| `raw_recorder.dart` | Development: `RawRecorder`, saves complete frames (camera picture and the camera's own temperatures as received) with the app's temperatures, scale and markers into a folder, for tools/agc_analysis.py. Rate-limited because each frame is about 300 KB |
 | `agc_lab.dart` | Development: `AgcLab`, the tuning state (parameters, persisted), camera-picture switch and recorder. Remove with the panel once the parameters are settled |
 | `measure_point.dart` | `MeasurePoint` and `MeasurePoints`: the user's measurement points |
 | `view_settings.dart` | `ViewSettings`: display settings (palette, scale, rotation, layout…) and their preferences, applied by name from the settings page and the web remote |
@@ -103,8 +104,10 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `assets/web/index.html` | Browser viewer, one file, no external resources |
 | `android/app/src/main/kotlin/…/` | `MainActivity.kt` (channel), `VideoEncoder.kt` (H.264) |
 | `packages/flutter_ffi_uvc/` | Vendored libuvc plugin; changes listed in its `FORK.md` |
-| `test/` | Unit tests, mostly for `lib/t2s/`, `lib/render/`, `frame_processor.dart`, `display_agc.dart` and the revision check in `shutter_control.dart`; `t2s_fixture.dart` builds fake frames |
+| `test/` | Unit tests, mostly for `lib/t2s/`, `lib/render/`, `frame_processor.dart`, `display_agc.dart`, `native_agc.dart` and the revision check in `shutter_control.dart`; `t2s_fixture.dart` builds fake frames |
 | `tools/make_icon.py` | Generates the app icon |
+| `tools/agc_analysis.py` | Development: analyses a raw recording: the camera's brightness-to-temperature mapping (linear stretch, full and plateau histogram equalisation), headroom, stability on still scenes and step response times, for the camera, the app and the app before display AGC (replayed). A uv script that declares its own dependencies |
+| `tools/agc_compare.py` | Development: draws single frames of a raw recording side by side, the camera's own picture next to candidate mappings (linear variants including a knee that squeezes outliers into the ends, plateau and full histogram equalisation, edge sharpening) computed from the recorded temperatures, to judge them by eye. Reuses the loader of agc_analysis.py |
 
 ## Where to change things
 

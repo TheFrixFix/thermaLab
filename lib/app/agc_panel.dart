@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../probe/display_agc.dart';
@@ -119,7 +120,35 @@ class _AgcPanel extends StatelessWidget {
             value: c.lab.showNativePicture,
             onChanged: c.lab.setShowNativePicture,
           ),
-        _RecordRow(c: c),
+        _RecordRow(
+          recording: c.lab.recorder.recording,
+          seconds: c.lab.recorder.seconds,
+          rows: c.lab.recorder.rows,
+          start: c.lab.startRecording,
+          stop: c.lab.stopRecording,
+          label: 'Record step test',
+          subject: 'AGC step test',
+        ),
+        _RecordRow(
+          recording: c.lab.pointRecorder.recording,
+          seconds: c.lab.pointRecorder.seconds,
+          rows: c.lab.pointRecorder.rows,
+          start: c.lab.startPointTest,
+          stop: c.lab.stopPointTest,
+          label: 'Record point test',
+          subject: 'AGC point test',
+        ),
+        _RawRecordRow(c: c),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Show test points'),
+          subtitle: const Text(
+            'Fixed spots M, A–D, to aim the camera; always shown while recording',
+          ),
+          value: c.lab.showTestPoints,
+          onChanged: c.lab.setShowTestPoints,
+        ),
         const Divider(),
         _heading(context, 'Scale target'),
         _choice<RangeSource>(
@@ -342,39 +371,128 @@ class _LiveNumbers extends StatelessWidget {
 }
 
 class _RecordRow extends StatelessWidget {
-  const _RecordRow({required this.c});
+  const _RecordRow({
+    required this.recording,
+    required this.seconds,
+    required this.rows,
+    required this.start,
+    required this.stop,
+    required this.label,
+    required this.subject,
+  });
+
+  final bool recording;
+  final double seconds;
+  final int rows;
+  final void Function() start;
+  final Future<File> Function() stop;
+  final String label;
+  final String subject;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: <Widget>[
+          FilledButton.tonalIcon(
+            onPressed: () async {
+              if (!recording) {
+                start();
+                return;
+              }
+              final File file = await stop();
+              await SharePlus.instance.share(
+                ShareParams(
+                  files: <XFile>[XFile(file.path, mimeType: 'text/csv')],
+                  subject: subject,
+                ),
+              );
+            },
+            icon: Icon(recording ? Icons.stop : Icons.fiber_manual_record),
+            label: Text(recording ? 'Stop and share' : label),
+          ),
+          const SizedBox(width: 12),
+          if (recording)
+            Text('${seconds.toStringAsFixed(0)} s, $rows frames'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Raw frame recording: rate choice, start/stop, and where the files are.
+class _RawRecordRow extends StatelessWidget {
+  const _RawRecordRow({required this.c});
 
   final ProbeController c;
 
   @override
   Widget build(BuildContext context) {
-    final bool rec = c.lab.recorder.recording;
-    return Row(
-      children: <Widget>[
-        FilledButton.tonalIcon(
-          onPressed: () async {
-            if (!rec) {
-              c.lab.startRecording();
-              return;
-            }
-            final File file = await c.lab.stopRecording();
-            await SharePlus.instance.share(
-              ShareParams(
-                files: <XFile>[XFile(file.path, mimeType: 'text/csv')],
-                subject: 'AGC step test',
-              ),
-            );
-          },
-          icon: Icon(rec ? Icons.stop : Icons.fiber_manual_record),
-          label: Text(rec ? 'Stop and share' : 'Record step test'),
-        ),
-        const SizedBox(width: 12),
-        if (rec)
-          Text(
-            '${c.lab.recorder.seconds.toStringAsFixed(0)} s, '
-            '${c.lab.recorder.rows} frames',
+    final bool rec = c.lab.rawRecorder.recording;
+    final double fps = c.lab.rawRecorder.maxFps;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          FilledButton.tonalIcon(
+            onPressed: () async {
+              if (!rec) {
+                await c.startRawRecording();
+                return;
+              }
+              final Directory dir = await c.lab.stopRawRecording();
+              if (context.mounted) await _showRawFolder(context, dir);
+            },
+            icon: Icon(rec ? Icons.stop : Icons.fiber_manual_record),
+            label: Text(rec ? 'Stop raw recording' : 'Record raw frames'),
           ),
-      ],
+          if (rec)
+            Text(
+              '${c.lab.rawRecorder.seconds.toStringAsFixed(0)} s, '
+              '${c.lab.rawRecorder.rows} frames, '
+              '${(c.lab.rawRecorder.bytes / 1e6).toStringAsFixed(0)} MB',
+            )
+          else
+            for (final (double v, String label) in const <(double, String)>[
+              (5, '5 fps'),
+              (10, '10 fps'),
+              (0, 'all'),
+            ])
+              ChoiceChip(
+                label: Text(label),
+                selected: fps == v,
+                onSelected: (_) => c.lab.setRawFps(v),
+              ),
+        ],
+      ),
     );
   }
+}
+
+Future<void> _showRawFolder(BuildContext context, Directory dir) {
+  final String pull = 'adb pull "${dir.path}"';
+  return showDialog<void>(
+    context: context,
+    builder: (BuildContext context) => AlertDialog(
+      title: const Text('Raw recording saved'),
+      content: SelectableText(
+        '${dir.path}\n\nCopy it to the computer with\n$pull\n\n'
+        'then analyse it with\nuv run tools/agc_analysis.py <folder>',
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Clipboard.setData(ClipboardData(text: pull)),
+          child: const Text('Copy adb command'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
 }

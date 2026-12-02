@@ -240,6 +240,9 @@ class _ViewerPageState extends State<ViewerPage> {
     if (c.busy && c.streaming) {
       chips.add(const _Badge(color: Colors.blueGrey, text: 'Shutter…'));
     }
+    // Temporary: display AGC recordings (see agc_panel.dart).
+    final String? rec = c.lab.recordingBadge;
+    if (rec != null) chips.add(_Badge(color: Colors.red, text: rec));
     if (_editing) {
       return EditPanel(
         controller: c,

@@ -94,7 +94,7 @@ quickly; the app re-calibrates more often, so expect a few shutter clicks.
 | **Release button** | White: takes a photo (a short flash confirms it). Red dot: starts a video; a red square stops it, the elapsed time shows above. Photos and videos include all markers and go to the gallery album *thermaLab*. |
 | **Shutter** | Closes the shutter and re-calibrates the image. Use it if the picture gets streaky or after big temperature changes. Greyed out for cameras that calibrate on their own (P2 Pro). |
 | **Settings** | Scale, shutter, temperature log, live stream and diagnostics. |
-| **Sliders** (top right, temporary) | Tuning panel for the display AGC (how the colour scale and the readings follow the scene), with a comparison to the camera's own picture and a step-test recorder. For development; it will go away. |
+| **Sliders** (top right, temporary) | Tuning panel for the display AGC (how the colour scale and the readings follow the scene), with a comparison to the camera's own picture and recorders for step tests, point tests and raw frames. For development; it will go away. |
 | **Gear with pencil** (top right) | Edit mode, see below. |
 
 In the picture:

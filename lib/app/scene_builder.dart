@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import '../overlay/visible_camera.dart';
+import '../probe/native_agc.dart' show TestPoint, fixedTestPoints;
 import '../probe/probe_controller.dart';
 import '../render/scene_layout.dart';
 import '../render/scene_painter.dart';
@@ -48,6 +49,20 @@ SceneData? buildScene(
       kind: MarkerKind.centre,
     ),
   ];
+  // Temporary: the point test's fixed spots, to aim the camera.
+  if (c.lab.showTestPoints || c.lab.recordingBadge != null) {
+    for (final TestPoint p in fixedTestPoints(f.width, f.height)) {
+      markers.add(
+        SceneMarker(
+          x: p.x.toDouble(),
+          y: p.y.toDouble(),
+          temperature: c.temperatureAt(p.x, p.y),
+          kind: MarkerKind.user,
+          label: p.name.toUpperCase(),
+        ),
+      );
+    }
+  }
   int? highlighted;
   for (int i = 0; i < c.measurePoints.length; i++) {
     final MeasurePoint p = c.measurePoints[i];

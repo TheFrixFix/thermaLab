@@ -21,6 +21,7 @@ import 'frame_processor.dart';
 import 'measure_point.dart';
 import 'native_agc.dart';
 import 'probe_state.dart';
+import 'raw_recorder.dart';
 import 'shutter_control.dart';
 import 'agc_lab.dart';
 import 'snapshot_export.dart';
@@ -543,7 +544,75 @@ class ProbeController extends ChangeNotifier {
       rawMax: _processor.rawMaxTemp,
       native: lab.native,
     );
+    if (lab.rawRecorder.recording) {
+      lab.rawRecorder.add(
+        RawFrame(
+          rawBytes: f.rawBytes,
+          temps: temperatureGrid()!,
+          scaleLow: scaleLow,
+          scaleHigh: scaleHigh,
+          readMin: s.minTemp,
+          readMax: s.maxTemp,
+          readCentre: s.centerTemp,
+          hot: hotMarker,
+          cold: coldMarker,
+          showsCameraPicture: lab.showNativePicture,
+        ),
+        () => <String, Object?>{
+          'family': family.name,
+          'width': f.width,
+          'height': f.height,
+        },
+      );
+    }
+    if (lab.pointRecorder.recording) {
+      final (double, double)? hot = hotMarker;
+      final (double, double)? cold = coldMarker;
+      final List<TestPoint> spots = <TestPoint>[
+        ...fixedTestPoints(f.width, f.height),
+        if (hot != null) (name: 'hot', x: hot.$1.round(), y: hot.$2.round()),
+        if (cold != null)
+          (name: 'cold', x: cold.$1.round(), y: cold.$2.round()),
+      ];
+      lab.pointRecorder.add(
+        scaleLow: scaleLow,
+        scaleHigh: scaleHigh,
+        points: <(TestPoint, PointSample)>[
+          for (final TestPoint p in spots)
+            (
+              p,
+              samplePoint(
+                rawBytes: family == CameraFamily.tiny1c ? f.rawBytes : null,
+                counts: processedCounts!,
+                table: table!,
+                w: f.width,
+                h: f.height,
+                at: (p.x, p.y),
+                lo: scaleLow,
+                hi: scaleHigh,
+                palette: palette.rgba,
+              ),
+            ),
+        ],
+      );
+    }
   }
+
+  /// Temporary: starts a raw frame recording for tools/agc_analysis.py,
+  /// with what the analysis needs to know about camera and display.
+  Future<void> startRawRecording() => lab.startRawRecording(<String, Object?>{
+    'camera': cameraName,
+    'palette': palette.name,
+    'paletteRgba': palette.rgba.toList(),
+    'minSpan': minSpan,
+    'fixedScale': fixedScale,
+    'flatFieldEnabled': flatFieldEnabled && flatField != null,
+    'testPoints': <Map<String, Object>>[
+      if (frame != null)
+        for (final TestPoint p in fixedTestPoints(frame!.width, frame!.height))
+          <String, Object>{'name': p.name, 'x': p.x, 'y': p.y},
+    ],
+  });
 
   void _renderPixels(Uint32List pixels, int w, int h) {
     if (_rendering) return;

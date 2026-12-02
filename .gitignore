@@ -50,3 +50,7 @@ app.*.map.json
 # Native and plugin build output
 **/.cxx/
 packages/*/build/
+
+# Display AGC recordings copied from the phone (large binary files)
+testing_data/
+.vscode/
