@@ -48,8 +48,9 @@ protocol families. Code: `lib/t2s/`.
   | long `0x8514`, parameter 3 | emissivity in 1/127 steps |
   | long `0x8514`, parameter 5 | gain: 1 = high (normal range), 0 = low (high range) |
   | short `0xc10d`, parameter 0 | click the shutter (flat-field correction) |
+  | long `0x8214`, parameter 0 | automatic shutter: 0 = off, 1 = on |
 
-- The module also clicks its shutter on its own, about once a minute; the stream then repeats its last frame for 0.5–0.7 s.
+- With the automatic shutter on, the module clicks about once a minute; the stream then repeats its last frame for 0.5–0.7 s.
 
 ## Both
 

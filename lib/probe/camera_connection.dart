@@ -159,13 +159,20 @@ class CameraConnection {
     return true;
   }
 
-  Future<void> setupTiny1c() async {
+  Future<void> setupTiny1c({required bool autoShutter}) async {
     try {
       await _tiny1c.setEmissivity(0.95);
       _log('Tiny1-C: emissivity 0.95');
+      await setTiny1cAutoShutter(autoShutter);
     } catch (e) {
       _log('Tiny1-C setup command failed: $e');
     }
+  }
+
+  /// Switches the module's own automatic shutter clicks.
+  Future<void> setTiny1cAutoShutter(bool on) async {
+    await _tiny1c.setAutoShutter(on);
+    _log('Tiny1-C: automatic shutter ${on ? 'on' : 'off'}');
   }
 
   void stopPolling() {

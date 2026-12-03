@@ -22,6 +22,9 @@ abstract final class Tiny1cCmd {
   static const int set = 0x4000;
   static const int propTpdParams = 0x8514;
 
+  /// Automatic shutter properties; parameter 0 switches it off (0) or on (1).
+  static const int propAutoShutter = 0x8214;
+
   /// Short command: click the shutter and update the flat-field correction
   /// (parameter 0).
   static const int oocBUpdate = 0xC10D;
@@ -110,6 +113,10 @@ class Tiny1cCommands {
   /// again. The picture freezes for about half a second meanwhile.
   Future<void> triggerShutter() =>
       shortWrite(Tiny1cCmd.oocBUpdate, 0, timeout: const Duration(seconds: 3));
+
+  /// Lets the module click its shutter on its own (on by default).
+  Future<void> setAutoShutter(bool on) =>
+      longWrite(Tiny1cCmd.propAutoShutter | Tiny1cCmd.set, 0, on ? 1 : 0);
 
   /// High gain = normal range (about -20..150 °C), low gain = high range.
   Future<void> setHighGain(bool high) => longWrite(
