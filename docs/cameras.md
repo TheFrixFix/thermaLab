@@ -39,17 +39,23 @@ protocol families. Code: `lib/t2s/`.
 
 - The camera offers a 256×384 YUY2 stream: the upper half is a ready-coloured
   picture, the lower half holds 16-bit temperatures, T(°C) = raw / 64 − 273.15.
-- Commands are vendor control transfers (request `0x45` out, `0x44` in, value `0x78`), then polling wIndex `0x200` until the module reports ready.
+- Commands are vendor control transfers (request `0x45` out, `0x44` in, value `0x78`), then polling wIndex `0x200` until the module reports ready. The app sends one command at a time.
   - Short command: 8 bytes to wIndex `0x1d00`: code (little-endian), one parameter byte, zeros.
   - Long command: 8 bytes to wIndex `0x9d00`: code (little-endian), parameter (big-endian 16 bit), value (big-endian 32 bit); then 8 bytes to wIndex `0x1d08`. Setting a property adds `0x4000` to the code.
+  - Reading a property: the same without `0x4000`, with the last byte to `0x1d08` set to 2; after the ready poll, read 2 bytes (big-endian) from wIndex `0x1d10`.
 
-  | Command | Meaning |
-  |---|---|
-  | long `0x8514`, parameter 3 | emissivity in 1/127 steps |
-  | long `0x8514`, parameter 5 | gain: 1 = high (normal range), 0 = low (high range) |
-  | short `0xc10d`, parameter 0 | click the shutter (flat-field correction) |
-  | long `0x8214`, parameter 0 | automatic shutter: 0 = off, 1 = on |
+  | Command | Parameter | Value |
+  |---|---|---|
+  | long `0x8514` (measurement) | 0 distance | 1/128 m |
+  | | 1 reflected temperature, 2 air temperature | kelvin |
+  | | 3 emissivity, 4 atmospheric transmission | 1/128 |
+  | | 5 gain | 1 = high (normal range), 0 = low (high range) |
+  | long `0x8314` (image processing) | 0 noise reduction over time, 1 within a frame | level 0–3 |
+  | | 2 detail enhancement | level 0–4 |
+  | long `0x8214` (automatic shutter) | 0 | 0 = off, 1 = on |
+  | short `0xc10d` | 0 | click the shutter (flat-field correction) |
 
+- The camera forgets these values when unplugged, so the app sends them on every connect.
 - With the automatic shutter on, the module clicks about once a minute; the stream then repeats its last frame for 0.5–0.7 s.
 
 ## Both

@@ -207,6 +207,10 @@ preview line shows the resulting name. The **?** button lists all placeholders:
   shading*
 - **Video**: record sound (same switch as the microphone button on the main
   screen)
+- **Measurement** (P2 Pro, TC001): emissivity, distance, reflected and air
+  temperature, atmospheric transmission
+- **Camera processing** (P2 Pro, TC001): the camera's own noise reduction and
+  detail enhancement
 - **Temperature log**: CSV logging and interval
 - **Live stream**: stream on/off, remote control, frame rate, address
 - **Advanced → Diagnostics**: raw sensor data, model options, manual

@@ -64,7 +64,8 @@ class CameraConnection {
   final Stopwatch _fpsWatch = Stopwatch();
   int _fpsFrames = 0;
 
-  late final Tiny1cCommands _tiny1c = Tiny1cCommands(camera.controlTransfer);
+  /// Vendor commands of Tiny1-C cameras.
+  late final Tiny1cCommands tiny1c = Tiny1cCommands(camera.controlTransfer);
 
   void _log(String message) => state.log(message);
 
@@ -159,19 +160,19 @@ class CameraConnection {
     return true;
   }
 
-  Future<void> setupTiny1c({required bool autoShutter}) async {
+  /// Sends the automatic shutter setting after connecting; the module goes
+  /// back to its default when unplugged.
+  Future<void> setupTiny1cShutter({required bool autoShutter}) async {
     try {
-      await _tiny1c.setEmissivity(0.95);
-      _log('Tiny1-C: emissivity 0.95');
       await setTiny1cAutoShutter(autoShutter);
     } catch (e) {
-      _log('Tiny1-C setup command failed: $e');
+      _log('Tiny1-C automatic shutter command failed: $e');
     }
   }
 
   /// Switches the module's own automatic shutter clicks.
   Future<void> setTiny1cAutoShutter(bool on) async {
-    await _tiny1c.setAutoShutter(on);
+    await tiny1c.setAutoShutter(on);
     _log('Tiny1-C: automatic shutter ${on ? 'on' : 'off'}');
   }
 
@@ -219,12 +220,12 @@ class CameraConnection {
 
   /// Clicks a Tiny1-C module's shutter; completes once the module reports
   /// ready again.
-  Future<void> triggerTiny1cShutter() => _tiny1c.triggerShutter();
+  Future<void> triggerTiny1cShutter() => tiny1c.triggerShutter();
 
   void setRange(MeasurementRange range) {
     if (family == CameraFamily.tiny1c) {
       // High gain = normal range, low gain = high temperature range.
-      _tiny1c
+      tiny1c
           .setHighGain(range == MeasurementRange.normal)
           .then((_) => _log('Tiny1-C: range ${range.name}'))
           .catchError((Object e) => _log('Tiny1-C range command failed: $e'));

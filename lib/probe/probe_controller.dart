@@ -16,6 +16,7 @@ import '../t2s/t2s_commands.dart';
 import '../t2s/t2s_frame.dart';
 import '../t2s/temperature_model.dart';
 import '../t2s/temperature_unit.dart';
+import '../t2s/tiny1c_commands.dart';
 import 'calibration_store.dart';
 import 'camera_connection.dart';
 import 'frame_processor.dart';
@@ -23,6 +24,7 @@ import 'measure_point.dart';
 import 'probe_state.dart';
 import 'shutter_control.dart';
 import 'snapshot_export.dart';
+import 'tiny1c_settings.dart';
 import 'view_settings.dart';
 
 export 'camera_connection.dart' show kKnownV2UsbIds, usbId;
@@ -86,6 +88,12 @@ class ProbeController extends ChangeNotifier {
     connection: _connection,
     shutter: _shutter,
     processor: _processor,
+  );
+
+  /// Measurement parameters and image processing of Tiny1-C cameras.
+  late final Tiny1cSettings _tiny1c = Tiny1cSettings(
+    state: _state,
+    connection: _connection,
   );
 
   /// Display settings and their preferences.
@@ -154,6 +162,17 @@ class ProbeController extends ChangeNotifier {
   void triggerShutter() => _connection.triggerShutter();
 
   void setRange(MeasurementRange range) => _connection.setRange(range);
+
+  /// Tiny1-C measurement parameters and processing levels as the camera
+  /// reports them; empty for other cameras.
+  Map<Tiny1cProp, double> get tiny1cValues => _tiny1c.values;
+
+  /// Sets a Tiny1-C value; [commit] false while a slider is dragged.
+  Future<void> setTiny1cValue(
+    Tiny1cProp p,
+    double value, {
+    bool commit = true,
+  }) => _tiny1c.set(p, value, commit: commit);
 
   /// Writes emissivity 0.95, 20 °C ambient/reflected, 1 m distance and
   /// commits them. Needed once on units that still report emissivity 0.02.
@@ -278,6 +297,7 @@ class ProbeController extends ChangeNotifier {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     _view.load(prefs);
     _shutter.loadPreferences(prefs);
+    _tiny1c.loadPreferences(prefs);
     notifyListeners();
   }
 
@@ -364,7 +384,8 @@ class ProbeController extends ChangeNotifier {
       if (family == CameraFamily.xtherm) {
         sendCommand(T2sCommand.rawMode, 'raw mode');
       } else {
-        await _connection.setupTiny1c(autoShutter: autoShutter);
+        await _tiny1c.apply();
+        await _connection.setupTiny1cShutter(autoShutter: autoShutter);
       }
     } catch (e) {
       status = 'Connect failed';
@@ -391,6 +412,7 @@ class ProbeController extends ChangeNotifier {
     _shutter.releaseHold();
     await _connection.close();
     _shutter.reset();
+    _tiny1c.clear();
     _processor.reset();
     image = null;
     status = 'Not connected';

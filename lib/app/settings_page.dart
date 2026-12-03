@@ -9,6 +9,7 @@ import '../overlay/overlay_engine.dart';
 import '../overlay/overlay_feature.dart';
 import '../overlay/visible_camera.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
+import '../t2s/tiny1c_commands.dart';
 import 'overlay_calibration_page.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -95,6 +96,18 @@ class SettingsPage extends StatelessWidget {
                 leading: const Icon(Icons.restart_alt),
                 onTap: c.resetFlatField,
               ),
+            if (c.streaming && c.family == CameraFamily.tiny1c) ...<Widget>[
+              const _Section('Measurement'),
+              for (final _Tiny1cSlider s in _measurement) _Tiny1cTile(c, s),
+              const _Section('Camera processing'),
+              const ListTile(
+                subtitle: Text(
+                  'Filters inside the camera, made for its own picture. '
+                  '0 = off.',
+                ),
+              ),
+              for (final _Tiny1cSlider s in _processing) _Tiny1cTile(c, s),
+            ],
             if (kCameraOverlayEnabled) ...<Widget>[
               const _Section('Camera overlay'),
               ListTile(
@@ -436,6 +449,126 @@ class _TemperatureSettings extends StatelessWidget {
           onChanged: c.fixedScale
               ? null
               : (double v) => c.setMinSpan(unit.spanToCelsius(v)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Slider for one Tiny1-C value.
+typedef _Tiny1cSlider = ({
+  Tiny1cProp prop,
+  String label,
+  double min,
+  double max,
+  int divisions,
+  String Function(double) format,
+});
+
+String _metres(double v) => '${v.toStringAsFixed(2)} m';
+String _celsius(double v) => '${v.toStringAsFixed(0)} °C';
+String _fraction(double v) => v.toStringAsFixed(2);
+String _level(double v) => v.toStringAsFixed(0);
+
+const List<_Tiny1cSlider> _measurement = <_Tiny1cSlider>[
+  (
+    prop: Tiny1cProp.emissivity,
+    label: 'Emissivity',
+    min: 0.1,
+    max: 1,
+    divisions: 90,
+    format: _fraction,
+  ),
+  (
+    prop: Tiny1cProp.distance,
+    label: 'Distance',
+    min: 0,
+    max: 20,
+    divisions: 80,
+    format: _metres,
+  ),
+  (
+    prop: Tiny1cProp.reflectedTemp,
+    label: 'Reflected temperature',
+    min: -20,
+    max: 100,
+    divisions: 120,
+    format: _celsius,
+  ),
+  (
+    prop: Tiny1cProp.airTemp,
+    label: 'Air temperature',
+    min: -20,
+    max: 60,
+    divisions: 80,
+    format: _celsius,
+  ),
+  (
+    prop: Tiny1cProp.transmittance,
+    label: 'Atmospheric transmission',
+    min: 0.1,
+    max: 1,
+    divisions: 90,
+    format: _fraction,
+  ),
+];
+
+const List<_Tiny1cSlider> _processing = <_Tiny1cSlider>[
+  (
+    prop: Tiny1cProp.tnr,
+    label: 'Noise reduction over time',
+    min: 0,
+    max: 3,
+    divisions: 3,
+    format: _level,
+  ),
+  (
+    prop: Tiny1cProp.snr,
+    label: 'Noise reduction within a frame',
+    min: 0,
+    max: 3,
+    divisions: 3,
+    format: _level,
+  ),
+  (
+    prop: Tiny1cProp.dde,
+    label: 'Detail enhancement',
+    min: 0,
+    max: 4,
+    divisions: 4,
+    format: _level,
+  ),
+];
+
+/// Label with the camera's value, and a slider that sends the new value
+/// when released. Disabled if the camera did not report the value.
+class _Tiny1cTile extends StatelessWidget {
+  const _Tiny1cTile(this.c, this.s);
+
+  final ProbeController c;
+  final _Tiny1cSlider s;
+
+  @override
+  Widget build(BuildContext context) {
+    final double? v = c.tiny1cValues[s.prop];
+    return Column(
+      children: <Widget>[
+        ListTile(
+          title: Text(s.label),
+          trailing: Text(v == null ? '–' : s.format(v)),
+        ),
+        Slider(
+          value: (v ?? s.min).clamp(s.min, s.max).toDouble(),
+          min: s.min,
+          max: s.max,
+          divisions: s.divisions,
+          label: v == null ? null : s.format(v),
+          onChanged: v == null
+              ? null
+              : (double x) => c.setTiny1cValue(s.prop, x, commit: false),
+          onChangeEnd: v == null
+              ? null
+              : (double x) => c.setTiny1cValue(s.prop, x),
         ),
       ],
     );

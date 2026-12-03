@@ -79,6 +79,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `calibration_store.dart` | `CalibrationStore`: lens shading and one-point calibration per camera: measuring, loading, saving, resetting |
 | `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, colour scale, hottest/coldest markers. No Flutter or USB, unit tested |
 | `measure_point.dart` | `MeasurePoint` and `MeasurePoints`: the user's measurement points |
+| `tiny1c_settings.dart` | `Tiny1cSettings`: measurement parameters and image processing of Tiny1-C cameras, kept in the preferences and sent on every connect because the camera forgets them |
 | `view_settings.dart` | `ViewSettings`: display settings (palette, scale, rotation, layout…) and their preferences, applied by name from the settings page and the web remote |
 | `snapshot_export.dart` | Diagnostics export: raw frame, shutter reference, JSON report and picture to the share sheet |
 | `probe_page.dart` | Diagnostics screen |
@@ -114,6 +115,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 - Statistics, colour scale, hottest/coldest markers: `frame_processor.dart`,
   with tests in `test/frame_processor_test.dart`.
 - Shutter correction or its timing: `shutter_control.dart`.
+- New Tiny1-C camera property: `Tiny1cProp` in `tiny1c_commands.dart`, a slider in `settings_page.dart`.
 - Lens shading or one-point calibration: `calibration_store.dart`. Its
   preference keys hold users' calibrations; do not rename them.
 - USB, stream choice, camera commands: `camera_connection.dart`; the order of
