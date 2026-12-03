@@ -173,6 +173,27 @@ class ShutterControl {
     return true;
   }
 
+  /// Tiny1-C: the module calibrates itself on the click, the app only asks
+  /// for it. Busy (and so the "Shutter…" badge) covers the picture freeze
+  /// that follows.
+  Future<void> _clickTiny1cShutter() async {
+    if (state.busy) return;
+    state.busy = true;
+    state.status = 'Shutter…';
+    state.notify();
+    try {
+      await connection.triggerTiny1cShutter();
+      state.log('Tiny1-C: shutter clicked');
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+    } catch (e) {
+      state.log('Tiny1-C shutter command failed: $e');
+    } finally {
+      state.busy = false;
+      state.status = 'Streaming';
+      state.notify();
+    }
+  }
+
   /// Closes the shutter, waits until the picture stops changing and
   /// averages several frames into a per-pixel reference (V2 only).
   ///
@@ -183,7 +204,7 @@ class ShutterControl {
   /// evidence that the shutter really closed.
   Future<void> runShutterCorrection() async {
     if (connection.family == CameraFamily.tiny1c) {
-      state.log('Tiny1-C cameras run their shutter calibration on their own');
+      await _clickTiny1cShutter();
       return;
     }
     if (state.settings.revision == HardwareRevision.v1) {
