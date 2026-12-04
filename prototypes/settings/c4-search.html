@@ -1,0 +1,130 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4 · Search everything</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { flex: none; padding: 6px 12px 4px; display: flex; gap: 8px; align-items: center; }
+  .searchpill { flex: 1; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 14px; border-radius: 21px; background: #1e1e22; border: 1px solid #2e2e33; color: var(--dim); font-size: 14px; }
+  .pins { flex: none; display: flex; gap: 6px; padding: 4px 12px 6px; overflow-x: auto; scrollbar-width: none; }
+  .pins .chip { padding: 5px 9px; font-size: 12px; }
+  .pins .chip b { color: var(--gold); font-weight: 600; }
+  .pins .chip.on b { color: #111; }
+  .overlay { position: absolute; inset: 0; z-index: 70; display: none; flex-direction: column; }
+  .overlay.open { display: flex; }
+  .overlay .scrim { position: absolute; inset: 0; background: #000b; backdrop-filter: blur(2px); }
+  .overlay .box { position: relative; margin: 32px 10px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column; max-height: 66%; overflow: hidden; box-shadow: 0 20px 50px #000; }
+  .overlay .q { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; border-bottom: 1px solid var(--line); flex: none; }
+  .overlay input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font-size: 16px; }
+  .overlay .res { overflow-y: auto; padding-bottom: 8px; }
+  .overlay .row { padding: 8px 14px; min-height: 46px; }
+  .overlay .row.stack { padding: 10px 14px; }
+  .res .grp { padding: 12px 14px 2px; font-size: 11px; color: var(--dim); letter-spacing: .8px; text-transform: uppercase; display: flex; justify-content: space-between; }
+  .hitrow { display: flex; align-items: stretch; }
+  .hitrow > :first-child { flex: 1; min-width: 0; }
+  .hitrow .pin { width: 36px; color: var(--faint); flex: none; display: flex; align-items: center; justify-content: center; }
+  .hitrow .pin.on { color: var(--gold); }
+  .act { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 46px; width: 100%; text-align: left; }
+  .act .ic { color: var(--gold); }
+  mark { background: none; color: var(--gold); }
+  .where { font-size: 11px; color: var(--faint); }
+  .suggest { padding: 6px 14px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .suggest button { font-size: 12px; padding: 4px 10px; border-radius: 12px; border: 1px solid var(--line); color: var(--dim); }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h(`<div class="top"><button class="searchpill">${icon('search', 'sm')}Search settings &amp; actions</button></div>`);
+topbar.append(badgesEl());
+const pins = h('<div class="pins"></div>');
+document.body.append(topbar, pins);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+mountViewer(viewer);
+
+// Words people might type for each setting, beyond its label.
+const WORDS = {
+  palette: 'colour color iron rainbow white hot black look theme', rotation: 'rotate turn upside down orientation', mirror: 'flip mirror selfie', viewTurns: 'landscape turn display rotate orientation',
+  showClock: 'time date clock timestamp hide show', showScale: 'colour bar legend scale hide show', showCentre: 'centre center crosshair marker', showMax: 'max hottest hot marker', showMin: 'min coldest cold marker',
+  labelOutline: 'text outline shadow labels readability', unit: 'celsius fahrenheit kelvin unit', fixedScale: 'lock range fixed scale compare', fixedRange: 'range min max scale', minSpan: 'noise calm span contrast',
+  autoShutter: 'shutter calibration nuc ffc click', lensShading: 'vignette edges flat field shading', measureShading: 'calibrate flat field lens shading',
+  emissivity: 'emission metal shiny surface material epsilon accuracy', distance: 'distance far near', reflectedTemp: 'reflected ambient surroundings', airTemp: 'air ambient humidity', transmittance: 'window glass filter',
+  tnr: 'noise denoise smooth temporal', snr: 'noise denoise smooth', dde: 'sharp sharpen detail edges',
+  recordAudio: 'sound microphone audio video', csv: 'log export data record spreadsheet excel', csvInterval: 'interval rate log',
+  stream: 'browser wifi web live share computer', remote: 'remote control browser', streamFps: 'fps frame rate bandwidth', streamUrl: 'address url ip link copy',
+  diagnostics: 'debug raw export log bug report', agcLab: 'agc gain contrast research', about: 'version licence about',
+};
+const ACTIONS = [
+  { label: 'Run shutter now', ic: 'shutter', words: 'shutter calibrate click nuc', run: () => toast('Shutter…') },
+  { label: 'Measure lens shading', ic: 'lens', words: 'flat field vignette', run: () => runAction('measureShading') },
+  { label: 'Take photo', ic: 'cam', words: 'photo picture capture snapshot', run: () => { closeSearch(); flash(); toast('Photo saved'); } },
+  { label: 'Clear measurement points', ic: 'target', words: 'points delete remove clear', run: () => { State.set('points', []); toast('Points cleared'); } },
+  { label: 'Copy stream address', ic: 'copy', words: 'url link ip browser', run: () => toast('Copied') },
+  { label: 'Reset display layout', ic: 'layout', words: 'reset layout default clock bar', run: () => State.set({ showClock: true, showScale: true, showCentre: true, showMax: true, showMin: true, clockPos: [.03, .04] }) },
+];
+if (!State.s.pinned) State.s.pinned = ['palette', 'fixedScale', 'emissivity', 'csv', 'stream'];
+const recent = [];
+State.on((s, k) => { if (typeof k === 'string' && S[k] && k !== recent[0]) { const i = recent.indexOf(k); if (i >= 0) recent.splice(i, 1); recent.unshift(k); recent.length = Math.min(recent.length, 4); } });
+
+/* pinned settings as a quick row on the main screen; tap = toggle or open in search */
+function renderPins() {
+  pins.innerHTML = '';
+  State.s.pinned.filter(k => available(k)).forEach(k => {
+    const d = S[k], b = h(`<button class="chip">${icon(d.icon, 'sm')}<span>${d.label}</span> <b></b></button>`);
+    b.onclick = () => d.type === 'bool' ? State.set(k, !State.s[k]) : openSearch(d.label);
+    pins.append(bind(b, () => { b.querySelector('b').textContent = d.type === 'bool' ? '' : valueText(k); b.classList.toggle('on', d.type === 'bool' && !!State.s[k]); }));
+  });
+  if (!State.s.pinned.length) pins.append(h('<span style="font-size:12px;color:var(--faint)">Pin settings in search with ☆</span>'));
+}
+
+const ov = h(`<div class="overlay"><div class="scrim"></div><div class="box"><div class="q">${icon('search', 'sm')}<input placeholder="Try: metal, landscape, log, browser…"><button data-x>${icon('close', 'sm')}</button></div><div class="res"></div></div></div>`);
+document.body.append(ov);
+const input = ov.querySelector('input'), res = ov.querySelector('.res');
+ov.querySelector('.scrim').onclick = ov.querySelector('[data-x]').onclick = () => closeSearch();
+function openSearch(q = '') { ov.classList.add('open'); input.value = q; renderRes(); setTimeout(() => input.focus(), 50); }
+function closeSearch() { ov.classList.remove('open'); input.blur(); }
+topbar.querySelector('.searchpill').onclick = () => openSearch();
+input.oninput = renderRes;
+
+function score(text, q) {
+  text = text.toLowerCase(); let s = 0;
+  for (const w of q.toLowerCase().split(/\s+/).filter(Boolean)) { if (text.includes(w)) s += text.startsWith(w) ? 3 : 1; else return 0; }
+  return s;
+}
+function settingHit(k) {
+  // Settings that do not apply to this camera still answer the search, with the reason.
+  if (!available(k)) return h(`<div class="row"><span class="ic">${icon(S[k].icon, 'sm')}</span><div class="txt"><div class="lbl" style="color:var(--dim)">${S[k].label}</div><div class="desc">Only on Tiny1-C cameras (P2 Pro).${k === "emissivity" ? " The " + State.s.camera + " assumes 0.95: fine for matte surfaces, bare metal reads far too cold." : ""}</div></div></div>`);
+  if (!enabled(k)) { const dep = { fixedRange: 'fixedScale', minSpan: 'fixedScale', csvInterval: 'csv', remote: 'stream', streamFps: 'stream', lensShading: 'measureShading' }[k]; const box = h('<div></div>'); box.append(h(`<div class="row"><div class="txt"><div class="lbl" style="color:var(--dim)">${S[k].label}</div><div class="desc">Depends on ${S[dep].label}:</div></div></div>`)); if (dep) box.append(rowEl(dep, { desc: false })); return box; }
+  const wrap = h('<div class="hitrow"></div>');
+  wrap.append(rowEl(k));
+  const pin = h(`<button class="pin" title="Pin to main screen">${icon('star', 'sm')}</button>`);
+  pin.onclick = () => { const p = State.s.pinned.slice(), i = p.indexOf(k); i < 0 ? p.push(k) : p.splice(i, 1); State.set('pinned', p); renderPins(); };
+  wrap.append(bind(pin, () => pin.classList.toggle('on', State.s.pinned.includes(k))));
+  const where = h(`<div class="where" style="padding:0 14px 4px">${S[k].group}</div>`);
+  const box = h('<div></div>'); box.append(wrap); return box;
+}
+function actHit(a) { const b = h(`<button class="act"><span class="ic">${icon(a.ic, 'sm')}</span><span>${a.label}</span></button>`); b.onclick = a.run; return b; }
+function grp(t) { return h(`<div class="grp"><span>${t}</span></div>`); }
+
+function renderRes() {
+  const q = input.value.trim(); res.innerHTML = '';
+  const keys = SCHEMA.filter(d => d.type !== 'info').map(d => d.key);
+  if (!q) {
+    const sug = h('<div class="suggest"></div>');
+    ['metal', 'landscape', 'noise', 'browser', 'log', 'hide clock'].forEach(w => { const b = h(`<button>${w}</button>`); b.onclick = () => { input.value = w; renderRes(); }; sug.append(b); });
+    res.append(sug);
+    if (State.s.pinned.length) { res.append(grp('Pinned')); State.s.pinned.filter(available).forEach(k => res.append(settingHit(k))); }
+    if (recent.length) { res.append(grp('Recently changed')); recent.filter(k => !State.s.pinned.includes(k)).forEach(k => res.append(settingHit(k))); }
+    res.append(grp('Actions')); ACTIONS.slice(0, 3).forEach(a => res.append(actHit(a)));
+    return;
+  }
+  const hits = keys.map(k => ({ k, s: score(S[k].label, q) * 3 + score(WORDS[k] || '', q) * 2 + score(S[k].desc || '', q) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+  const acts = ACTIONS.map(a => ({ a, s: score(a.label + ' ' + a.words, q) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+  if (!hits.length && !acts.length) { res.append(h(`<div class="row"><div class="desc">Nothing for “${q}”.</div></div>`)); return; }
+  if (hits.length) { res.append(grp('Settings')); hits.slice(0, 8).forEach(x => res.append(settingHit(x.k))); }
+  if (acts.length) { res.append(grp('Actions')); acts.forEach(x => res.append(actHit(x.a))); }
+}
+State.on((s, k) => { if (k === 'camera' || !k) renderPins(); });
+renderPins();
+document.body.append(toolbar({ settingsIcon: 'search', settingsLabel: 'Search', onSettings: () => openSearch() }));
+</script>
+</body></html>

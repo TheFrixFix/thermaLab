@@ -1,0 +1,116 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>thermaLab · settings prototypes</title>
+<style>
+  :root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark; --gold: #d4a84b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; background: #050506; color: #ddd; display: flex; overflow: hidden; }
+  aside { width: 340px; flex: none; padding: 22px 20px; overflow-y: auto; border-right: 1px solid #222; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .lead { font-size: 12.5px; color: #888; margin: 0 0 16px; line-height: 1.45; }
+  .list button { display: flex; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: none; color: #bbb; border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; }
+  .list button kbd { font: 600 11px ui-monospace, monospace; color: #666; border: 1px solid #333; border-radius: 4px; padding: 1px 5px; height: fit-content; }
+  .list button.on { background: #1d1a12; color: var(--gold); }
+  .list button.on kbd { color: var(--gold); border-color: #5a4a20; }
+  .about { margin-top: 18px; font-size: 13px; line-height: 1.5; color: #aaa; }
+  .about h2 { font-size: 15px; color: #eee; margin: 0 0 6px; }
+  .about b { color: #ddd; }
+  .about ul { padding-left: 18px; margin: 6px 0; }
+  .about li { margin: 3px 0; }
+  .pro { color: #8fd18f; } .con { color: #e39a8a; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+  .ctl button { font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 6px; border: 1px solid #333; background: #141416; color: #ccc; cursor: pointer; }
+  .ctl button.on { border-color: var(--gold); color: var(--gold); }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .phone { width: 412px; height: 892px; max-height: calc(100vh - 40px); border-radius: 38px; border: 10px solid #1c1c1f; box-shadow: 0 0 0 1px #333, 0 30px 80px #000; overflow: hidden; background: #000; transition: width .3s, height .3s; }
+  .phone.land { width: 892px; height: 412px; max-height: none; max-width: calc(100vw - 400px); }
+  iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* On a phone: the concept fills the screen; a small switcher sits on the status bar. */
+  .mswitch, .mlist { display: none; }
+  @media (max-width: 700px) {
+    aside, main { display: none; }
+    body { display: block; }
+    .mobileframe { position: fixed; inset: 0; width: 100%; height: 100%; }
+    .mswitch { display: flex; position: fixed; top: 2px; left: 50%; transform: translateX(-50%); z-index: 10; align-items: center; gap: 2px; background: #000d; border: 1px solid #5a4a20; border-radius: 12px; font-size: 12px; color: var(--gold); }
+    .mswitch button { background: none; border: 0; color: inherit; font: inherit; padding: 3px 10px; cursor: pointer; }
+    .mlist { position: fixed; inset: 0; z-index: 20; background: #000e; display: none; flex-direction: column; padding: 40px 20px; gap: 4px; overflow-y: auto; }
+    .mlist.open { display: flex; }
+    .mlist button { font: inherit; font-size: 16px; padding: 12px; text-align: left; background: #151517; color: #ddd; border: 1px solid #2a2a2e; border-radius: 10px; }
+    .mlist button.on { border-color: var(--gold); color: var(--gold); }
+    .mlist p { font-size: 13px; color: #999; margin: 0 0 8px; }
+    .mlist .ctl button { font-size: 13px; padding: 8px 12px; }
+  }
+</style></head>
+<body>
+<aside>
+  <h1>Settings UI prototypes</h1>
+  <p class="lead">Eight takes on where settings live in thermaLab. Everything is fake but live: the picture reacts to display settings, and all concepts share one set of values, so you can switch and compare. Keys <b>0–7</b> or <b>← →</b> switch.</p>
+  <div class="list"></div>
+  <div class="ctl">
+    <button data-cam="T2S+">T2S+</button><button data-cam="P2 Pro">P2 Pro</button>
+    <button data-land>Landscape</button><button data-reset>Reset values</button><button data-open>Open alone ↗</button>
+  </div>
+  <div class="about"></div>
+</aside>
+<main><div class="phone"><iframe class="deskframe"></iframe></div></main>
+<div class="mswitch"><button data-prev>‹</button><button data-menu></button><button data-next>›</button></div>
+<div class="mlist"></div>
+<script>
+const C = [
+  { f: 'c0-current.html', t: 'Today', d: 'The app as it is: a gear-pencil button opens the chip panel for display settings above the picture; Settings opens a long list page with the rest.',
+    pro: ['Familiar', 'Display changes preview live'], con: ['Two places for picture settings (edit panel vs. scale in Settings)', 'Long page, grows with each camera feature', 'No status of current values on the main screen'] },
+  { f: 'c1-sheet.html', t: 'One sheet', d: '“Adjust” opens a bottom sheet with tabs (Look, Scale, Measure, Record, Share, More). The picture shrinks but stays visible above it. Drag the handle up for a taller sheet. Replaces both the edit panel and the settings page.',
+    pro: ['One place for everything, still live preview', 'Tabs scale with new features', 'Emissivity as material presets'], con: ['Picture gets small while adjusting', 'Tabs hide what is inside them'] },
+  { f: 'c2-strip.html', t: 'Pro strip', d: 'A row of value chips above the shutter shows what is set now (palette, scale, ε, CSV, LIVE…). Tap a chip for one big control: drag the dials sideways like a lens ring. ★ in “All” picks which chips appear. Combines related settings: LIVE = off / watch / control, CSV = off / interval.',
+    pro: ['Current state always visible', 'One-handed, fast for frequent changes', 'Customisable'], con: ['Abbreviations need learning', 'Dial is imprecise for exact values', 'Still needs a full list'] },
+  { f: 'c3-direct.html', t: 'Touch the thing', d: 'No settings screen for the picture. Tap the colour bar for palette and scale, a marker to hide it or change labels, the clock to hide it (drag to move), the image for orientation. Top pills (shutter, ε, unit, CSV, stream) are both status and settings. Hidden elements wait bottom left.',
+    pro: ['Zero navigation, very discoverable once known', 'Settings sit where their effect is', 'No edit mode needed'], con: ['Hidden at first (needs the hint)', 'Taps on the image conflict with points', 'Non-visual settings still need a home'] },
+  { f: 'c4-search.html', t: 'Search everything', d: 'A search field finds every setting and action by name or by everyday words (“metal”, “landscape”, “browser”), with the control right in the result. ★ pins a setting to the quick row under the search bar.',
+    pro: ['Scales to any number of settings', 'Users find things by their own words', 'Pinned row = personal quick settings'], con: ['Keyboard on a camera screen', 'Nothing to browse for new users', 'Needs good synonyms'] },
+  { f: 'c5-rail.html', t: 'Side rail', d: 'A vertical icon rail beside the picture, each icon shows its current value. Tapping opens a flyout over part of the image, like in desktop pro tools. Fits landscape especially well.',
+    pro: ['Values visible at a glance', 'Large image stays mostly visible', 'Works in portrait and landscape'], con: ['Takes 58 px of image width', 'Icons need learning', 'Flyouts cover the right side of the picture'] },
+  { f: 'c6-tiles.html', t: 'Quick tiles', d: 'Pull down from the top (or tap “Quick settings”) for Android-style tiles: tap toggles or cycles, long-press opens details, ✎ edits which tiles show. One slider for the most used number. “All settings” is grouped by task (“Get accurate readings”, “Make the picture readable”…) instead of by feature.',
+    pro: ['Familiar Android pattern', 'Customisable', 'Task-based full page explains why'], con: ['Cycling palettes/rotation by tapping is blind', 'Shade covers the picture', 'Two layers to learn'] },
+  { f: 'c7-scenarios.html', t: 'Scenarios', d: 'Pick what you are doing: find hot spots, measure a surface, compare pictures, log over time, show on a big screen. Each scenario sets a bundle of settings and shows only the two or three knobs that matter. Everything else is under Fine-tune.',
+    pro: ['Teaches the app: why each setting matters', 'Very few controls in view', 'Good defaults per task'], con: ['Scenarios overwrite settings people chose', 'Power users want direct access', 'Some tasks overlap'] },
+];
+const qs = new URLSearchParams(location.search);
+let i = Math.min(C.length - 1, +(qs.get('c') || localStorage.getItem('proto.idx') || 0));
+const mobile = matchMedia('(max-width: 700px)').matches;
+const frame = mobile ? Object.assign(document.createElement('iframe'), { className: 'mobileframe' }) : document.querySelector('.deskframe');
+if (mobile) document.body.prepend(frame);
+const list = document.querySelector('.list'), about = document.querySelector('.about'), mlist = document.querySelector('.mlist');
+C.forEach((c, n) => {
+  const b = document.createElement('button'); b.innerHTML = `<kbd>${n}</kbd>${c.t}`; b.onclick = () => go(n); list.append(b);
+  const m = document.createElement('button'); m.innerHTML = `${n} · ${c.t}`; m.onclick = () => { go(n); mlist.classList.remove('open'); }; mlist.append(m);
+});
+const desc = document.createElement('p'); mlist.append(desc);
+const mctl = document.querySelector('.ctl').cloneNode(true); mctl.querySelector('[data-land]').remove(); mctl.querySelector('[data-open]').remove(); mlist.append(mctl);
+function go(n) {
+  i = (n + C.length) % C.length; localStorage.setItem('proto.idx', i);
+  const c = C[i]; frame.src = c.f;
+  [...list.children].forEach((b, k) => b.classList.toggle('on', k === i));
+  [...mlist.querySelectorAll(':scope > button')].forEach((b, k) => b.classList.toggle('on', k === i));
+  about.innerHTML = `<h2>${i} · ${c.t}</h2><div>${c.d}</div><ul>${c.pro.map(p => `<li class="pro">${p}</li>`).join('')}${c.con.map(p => `<li class="con">${p}</li>`).join('')}</ul>`;
+  desc.textContent = c.d;
+  document.querySelector('[data-menu]').textContent = `${i} · ${c.t} ▾`;
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (/^[0-9]$/.test(e.key) && +e.key < C.length) go(+e.key);
+  if (e.key === 'ArrowRight') go(i + 1);
+  if (e.key === 'ArrowLeft') go(i - 1);
+});
+const KEY = 'thermalab.proto.settings';
+const store = () => JSON.parse(localStorage.getItem(KEY) || '{}');
+function camBtns() { document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('on', (store().camera || 'T2S+') === b.dataset.cam)); }
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { localStorage.setItem(KEY, JSON.stringify(Object.assign(store(), { camera: b.dataset.cam }))); camBtns(); frame.contentWindow.location.reload(); });
+document.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => { localStorage.removeItem(KEY); camBtns(); frame.contentWindow.location.reload(); });
+document.querySelector('[data-land]').onclick = e => { document.querySelector('.phone').classList.toggle('land'); e.target.classList.toggle('on'); };
+document.querySelector('[data-open]').onclick = () => open(C[i].f);
+document.querySelector('[data-prev]').onclick = () => go(i - 1);
+document.querySelector('[data-next]').onclick = () => go(i + 1);
+document.querySelector('[data-menu]').onclick = () => mlist.classList.toggle('open');
+camBtns(); go(i);
+</script>
+</body></html>

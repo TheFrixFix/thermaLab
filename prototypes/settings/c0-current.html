@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0 · Today</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { height: 44px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 8px; flex: none; }
+  .editbtn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--gold); }
+  .editpanel { margin: 4px 8px 6px; padding: 8px 12px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; flex: none; }
+  .editpanel h4 { margin: 10px 0 5px; font-size: 11px; letter-spacing: .9px; color: #ffffff88; font-weight: 600; }
+  .editpanel .hd { display: flex; align-items: center; gap: 8px; }
+  .editpanel .hd b { flex: 1; font-size: 15px; }
+  .editpanel .chip { padding: 6px 9px; }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h(`<div class="top"></div>`);
+topbar.append(badgesEl(), h(`<button class="editbtn" title="Arrange display">${icon('edit')}</button>`));
+document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>');
+document.body.append(viewer);
+mountViewer(viewer);
+
+const settings = pageEl('Settings', body => {
+  body.append(h(`<div class="row"><span class="ic">${icon('cam')}</span><div class="txt"><div class="lbl">${State.s.camera}</div><div class="desc">${isTiny() ? 'Tiny1-C protocol: the camera calibrates itself' : 'Xtherm protocol, hardware revision V2'}</div></div></div>`));
+  body.append(sectionEl('Display'));
+  body.append(h(`<div class="row"><span class="ic">${icon('edit')}</span><div class="txt"><div class="lbl">Palette, rotation, mirroring, labels, layout</div><div class="desc">Tap the edit button at the top right of the main screen: all changes show live in the image.</div></div></div>`));
+  ['unit', 'fixedScale', 'fixedRange', 'minSpan'].forEach(k => body.append(rowEl(k, { desc: k !== 'unit' })));
+  body.append(sectionEl('Shutter'));
+  ['autoShutter', 'lensShading', 'measureShading'].forEach(k => body.append(rowEl(k)));
+  if (isTiny()) {
+    body.append(sectionEl('Measurement'));
+    ['emissivity', 'distance', 'reflectedTemp', 'airTemp', 'transmittance'].forEach(k => body.append(rowEl(k, { desc: false, tag: false })));
+    body.append(sectionEl('Camera processing'));
+    ['tnr', 'snr', 'dde'].forEach(k => body.append(rowEl(k, { desc: false, tag: false })));
+  }
+  body.append(sectionEl('Video'));
+  body.append(rowEl('recordAudio'));
+  body.append(sectionEl('Temperature log'));
+  ['csv', 'csvInterval'].forEach(k => body.append(rowEl(k)));
+  body.append(sectionEl('Live stream'));
+  ['stream', 'remote', 'streamFps', 'streamUrl'].forEach(k => body.append(rowEl(k)));
+  body.append(sectionEl('Advanced'));
+  ['diagnostics', 'about'].forEach(k => body.append(rowEl(k)));
+});
+
+// Edit mode replaces the top bar with the chip panel.
+let panel = null;
+function openEdit() {
+  topbar.style.display = 'none';
+  panel = h(`<div class="editpanel"><div class="hd"><b>Arrange display</b><button class="btn" data-r>Reset layout</button><button class="btn primary" data-d>Done</button></div>
+    <div style="font-size:12px;color:#ffffff88">Drag clock and colour bar in the image to move them.</div></div>`);
+  const sec = (t, items) => { panel.append(h(`<h4>${t.toUpperCase()}</h4>`)); const c = h('<div class="chips"></div>'); items.forEach(i => c.append(i)); panel.append(c); };
+  const tog = (key, label, ic) => { const b = h(`<button class="chip">${icon(ic, 'sm')}${label}</button>`); b.onclick = () => State.set(key, !State.s[key]); return bind(b, () => b.classList.toggle('on', State.s[key])); };
+  const step = (key, ic, lbl) => { const b = h(`<button class="chip">${icon(ic, 'sm')}<span></span></button>`); b.onclick = () => State.set(key, (State.s[key] + 90) % 360); return bind(b, () => b.querySelector('span').textContent = lbl(State.s[key])); };
+  sec('Show', [tog('showClock', 'Clock', 'clock'), tog('showScale', 'Colour bar', 'bar'), tog('showCentre', 'Centre', 'target'), tog('showMax', 'Max', 'markers'), tog('showMin', 'Min', 'markers')]);
+  const pals = Object.keys(PALETTES).map(p => { const b = h(`<button class="chip"><span class="swatch" style="background:${gradientCss(p)}"></span>${p}</button>`); b.onclick = () => State.set('palette', p); return bind(b, () => b.classList.toggle('on', State.s.palette === p)); });
+  sec('Image', [step('rotation', 'rotate', v => v + '°'), tog('mirror', 'Mirror', 'mirror'), ...pals]);
+  sec('View', [step('viewTurns', 'turn', v => 'Turn display ' + v + '°')]);
+  sec('Label outline', ['Shadow', 'Normal', 'Thick'].map(o => { const b = h(`<button class="chip">${o}</button>`); b.onclick = () => State.set('labelOutline', o); return bind(b, () => b.classList.toggle('on', State.s.labelOutline === o)); }));
+  panel.querySelector('[data-d]').onclick = () => { panel.remove(); topbar.style.display = ''; };
+  panel.querySelector('[data-r]').onclick = () => State.set({ showClock: true, showScale: true, showCentre: true, showMax: true, showMin: true });
+  topbar.after(panel);
+}
+topbar.querySelector('.editbtn').onclick = openEdit;
+document.body.append(toolbar({ onSettings: () => settings.open() }));
+</script>
+</body></html>

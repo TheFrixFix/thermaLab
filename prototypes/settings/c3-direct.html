@@ -1,0 +1,142 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3 · Touch the thing</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; flex: none; overflow-x: auto; scrollbar-width: none; }
+  .stat { flex: none; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 14px; background: #1e1e22; border: 1px solid #2e2e33; font-size: 12px; color: var(--dim); }
+  .stat svg { width: 15px; height: 15px; }
+  .stat.lit { color: var(--gold); border-color: #d4a84b55; }
+  .stat.live { color: #fff; background: var(--teal); border-color: var(--teal); }
+  .menu { margin-left: auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .pop { position: absolute; z-index: 80; width: 310px; max-width: calc(100% - 16px); background: #222226f2; backdrop-filter: blur(8px); border: 1px solid #3a3a40; border-radius: 14px; box-shadow: 0 10px 40px #000a; padding: 6px 0 10px; animation: pop .14s ease-out; }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } }
+  .pop .ptitle { display: flex; align-items: center; gap: 8px; padding: 8px 14px 6px; font-size: 13px; color: var(--dim); }
+  .pop .ptitle b { color: var(--text); font-size: 15px; font-weight: 600; flex: 1; }
+  .pop .row { padding: 7px 14px; min-height: 40px; }
+  .pop .pad { padding: 4px 14px; }
+  .coach { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); background: #000c; border: 1px solid var(--gold); color: var(--text); padding: 12px 16px; border-radius: 12px; font-size: 14px; text-align: center; z-index: 60; line-height: 1.5; }
+  .coach small { color: var(--dim); }
+  .hidden-tray { position: absolute; left: 10px; bottom: 6px; display: flex; gap: 6px; z-index: 5; }
+  .hidden-tray button { font-size: 11px; padding: 4px 8px; border-radius: 12px; background: #000a; border: 1px dashed #777; color: #ccc; }
+  .release-wrap { position: relative; }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top"></div>'); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer);
+const tray = h('<div class="hidden-tray"></div>'); viewer.append(tray);
+
+/* -------- popover */
+let pop = null;
+function closePop() { if (pop) pop.remove(); pop = null; V.highlight = null; }
+function openPop(x, y, title, ic, build, hl) {
+  closePop();
+  V.highlight = hl || null;
+  pop = h(`<div class="pop"><div class="ptitle">${icon(ic, 'sm')}<b>${title}</b><button data-x>${icon('close', 'sm')}</button></div></div>`);
+  pop.querySelector('[data-x]').onclick = closePop;
+  build(pop);
+  document.body.append(pop);
+  const W = document.body.clientWidth, H = document.body.clientHeight, r = pop.getBoundingClientRect();
+  let left = Math.min(W - r.width - 8, Math.max(8, x - r.width / 2));
+  let topY = y + 18; if (topY + r.height > H - 10) topY = Math.max(30, y - r.height - 18);
+  pop.style.left = left + 'px'; pop.style.top = topY + 'px';
+}
+document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target) && !e.target.closest('.stat,.menu,canvas')) closePop(); }, true);
+
+const pad = (...els) => { const d = h('<div class="pad"></div>'); d.append(...els); return d; };
+const hideBtn = (key, what) => { const b = h(`<button class="btn" style="width:100%">Hide ${what}</button>`); b.onclick = () => { State.set(key, false); closePop(); toast(what[0].toUpperCase() + what.slice(1) + ' hidden · tap it at the bottom left to bring it back'); }; return pad(b); };
+const desc = t => h(`<div class="pad" style="font-size:12px;color:var(--dim);line-height:1.4">${t}</div>`);
+
+/* -------- what each element in the picture offers */
+const ON = {
+  scale(p) {
+    p.append(pad(paletteChips()));
+    p.append(rowEl('fixedScale', { desc: false }), rowEl('fixedRange', { desc: false }), rowEl('minSpan', { desc: false }));
+    p.append(pad(segEl('unit', { full: true })), hideBtn('showScale', 'colour bar'));
+  },
+  clock(p) { p.append(desc('Drag the clock to move it. It snaps to edges and the centre.'), hideBtn('showClock', 'clock')); },
+  centre(p) { p.append(desc('Temperature in the middle of the image.'), rowEl('labelOutline', { desc: false }), hideBtn('showCentre', 'centre marker')); },
+  max(p) { p.append(desc('Follows the hottest spot.'), rowEl('labelOutline', { desc: false }), hideBtn('showMax', 'hottest marker')); },
+  min(p) { p.append(desc('Follows the coldest spot.'), rowEl('labelOutline', { desc: false }), hideBtn('showMin', 'coldest marker')); },
+  image(p) {
+    const row = h('<div class="chips pad"></div>');
+    const step = (k, ic, f) => { const b = h(`<button class="chip">${icon(ic, 'sm')}<span></span></button>`); b.onclick = () => State.set(k, (State.s[k] + 90) % 360); return bind(b, () => b.lastChild.textContent = f(State.s[k])); };
+    const m = h(`<button class="chip">${icon('mirror', 'sm')}Mirror</button>`); m.onclick = () => State.set('mirror', !State.s.mirror); bind(m, () => m.classList.toggle('on', State.s.mirror));
+    row.append(step('rotation', 'rotate', v => v + '°'), m, step('viewTurns', 'turn', v => 'Display ' + v + '°'));
+    p.append(row, desc('Long-press to add a measurement point.'));
+    if (isTiny()) ['tnr', 'snr', 'dde'].forEach(k => p.append(rowEl(k, { desc: false, tag: false })));
+  },
+};
+const TITLES = { scale: ['Colour bar', 'bar'], clock: ['Clock', 'clock'], centre: ['Centre', 'target'], max: ['Hottest', 'markers'], min: ['Coldest', 'markers'], image: ['Image', 'cam'] };
+
+/* tap = popover, drag clock/bar = move */
+let down = null;
+V.canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, what: V.hit(e.clientX, e.clientY), moved: false }; });
+V.canvas.addEventListener('pointermove', e => {
+  if (!down || down.what !== 'clock') return;
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
+  if (!down.moved) return;
+  const [x, y] = V.local(e.clientX, e.clientY), r = V.canvas.getBoundingClientRect();
+  const w = State.s.viewTurns % 180 ? r.height : r.width, hh = State.s.viewTurns % 180 ? r.width : r.height;
+  State.set('clockPos', [Math.max(0, Math.min(.65, x / w - .2)), Math.max(0, Math.min(.92, y / hh - .03))]);
+});
+V.canvas.addEventListener('pointerup', e => {
+  if (!down) return; const d = down; down = null;
+  if (d.moved || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return;
+  dismissCoach();
+  const what = d.what; if (!what) return;
+  if (what.startsWith('point:')) {
+    const i = +what.split(':')[1];
+    return openPop(e.clientX, e.clientY, 'Point P' + (i + 1), 'target', p => { const b = h('<button class="btn" style="width:100%">Delete point</button>'); b.onclick = () => { const pts = State.s.points.slice(); pts.splice(i, 1); State.set('points', pts); closePop(); }; p.append(desc('Drag to move.'), pad(b)); }, what);
+  }
+  const [t, ic] = TITLES[what];
+  openPop(e.clientX, e.clientY, t, ic, ON[what], what === 'image' ? null : what);
+});
+
+/* hidden elements wait in a small tray so they can be brought back */
+bind(tray, () => {
+  tray.innerHTML = '';
+  [['showClock', 'clock'], ['showScale', 'colour bar'], ['showCentre', 'centre'], ['showMax', 'hottest'], ['showMin', 'coldest']].forEach(([k, n]) => {
+    if (State.s[k]) return; const b = h(`<button>+ ${n}</button>`); b.onclick = () => State.set(k, true); tray.append(b);
+  });
+});
+
+/* -------- status pills in the top bar double as their own settings */
+const STATS = [
+  { id: 'shutter', ic: 'shutter', txt: () => State.s.autoShutter ? 'Auto shutter' : 'Manual shutter', lit: () => false, build: p => p.append(rowEl('autoShutter'), rowEl('lensShading', { desc: false }), rowEl('measureShading')) },
+  { id: 'eps', tiny: true, ic: 'measure', txt: () => 'ε ' + State.s.emissivity.toFixed(2), lit: () => State.s.emissivity !== .95, build: p => ['emissivity', 'distance', 'reflectedTemp', 'airTemp', 'transmittance'].forEach(k => p.append(rowEl(k, { desc: k === 'emissivity', tag: false }))) },
+  { id: 'unit', ic: 'thermo', txt: () => State.s.unit, lit: () => false, build: p => p.append(pad(segEl('unit', { full: true })), desc('Used in the picture, photos, CSV files and the browser.')) },
+  { id: 'csv', ic: 'chart', txt: () => State.s.csv ? 'CSV ' + State.s.csvInterval + ' s' : 'CSV', lit: () => State.s.csv, build: p => p.append(rowEl('csv'), rowEl('csvInterval', { desc: false })) },
+  { id: 'live', ic: 'wifi', txt: () => State.s.stream ? 'LIVE · 2' : 'Stream', lit: () => false, live: () => State.s.stream, build: p => ['stream', 'streamUrl', 'remote', 'streamFps'].forEach(k => p.append(rowEl(k, { desc: k === 'stream' }))) },
+];
+function renderTop() {
+  topbar.innerHTML = '';
+  STATS.filter(s => !s.tiny || isTiny()).forEach(s => {
+    const b = h(`<button class="stat">${icon(s.ic)}<span></span></button>`);
+    b.onclick = () => { const r = b.getBoundingClientRect(); openPop(r.left + r.width / 2, r.bottom - 10, s.txt(), s.ic, s.build); };
+    topbar.append(bind(b, () => { b.lastChild.textContent = s.txt(); b.classList.toggle('lit', s.lit()); b.classList.toggle('live', !!(s.live && s.live())); }));
+  });
+  const m = h(`<button class="menu">${icon('more')}</button>`);
+  m.onclick = () => { const r = m.getBoundingClientRect(); openPop(r.left, r.bottom - 10, 'thermaLab', 'info', p => { p.append(h(`<div class="pad" style="font-size:12px;color:var(--dim)">${State.s.camera} connected</div>`)); ['diagnostics', 'agcLab', 'about'].forEach(k => p.append(rowEl(k, { desc: false, icon: true }))); }); };
+  topbar.append(m);
+}
+State.on((s, k) => { if (k === 'camera' || !k) renderTop(); });
+renderTop();
+
+/* -------- capture settings live next to the release button */
+const tb = toolbar({ settingsIcon: 'mic', settingsLabel: 'Sound', onSettings: () => State.set('recordAudio', !State.s.recordAudio) });
+const sb = tb.querySelector('[data-a=settings]');
+bind(sb, () => { sb.style.color = State.s.recordAudio ? 'var(--gold)' : ''; sb.lastChild.textContent = State.s.recordAudio ? 'Sound on' : 'Sound off'; });
+document.body.append(tb);
+
+/* -------- first-run hint */
+let coach = h('<div class="coach">Tap anything in the picture to change it<br><small>colour bar · markers · clock · the image itself<br>top pills · long-press adds a point</small></div>');
+viewer.append(coach);
+function dismissCoach() { if (coach) { coach.remove(); coach = null; } }
+setTimeout(dismissCoach, 6000);
+</script>
+</body></html>

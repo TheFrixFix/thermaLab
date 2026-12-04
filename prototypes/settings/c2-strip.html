@@ -1,0 +1,163 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2 · Pro strip</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { height: 40px; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; flex: none; }
+  .adjust { flex: none; overflow: hidden; max-height: 0; transition: max-height .2s; background: #000a; }
+  .adjust.open { max-height: 260px; }
+  .adjust .inner { padding: 12px 14px 10px; }
+  .adjust .title { display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; letter-spacing: 1px; color: var(--dim); text-transform: uppercase; margin-bottom: 10px; }
+  .adjust .title b { color: var(--gold); font-size: 18px; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+  .strip { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; scrollbar-width: none; border-top: 1px solid #ffffff12; }
+  .strip.editing { background: #d4a84b14; }
+  .pill { flex: none; display: flex; flex-direction: column; align-items: center; padding: 5px 10px 6px; border-radius: 8px; background: #1e1e22; border: 1px solid #2e2e33; min-width: 58px; }
+  .pill small { font-size: 9.5px; letter-spacing: 1px; color: var(--faint); font-weight: 700; }
+  .pill span { font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pill.on { border-color: var(--gold); background: #2a2416; }
+  .pill.on small { color: var(--gold); }
+  .pill.lit span { color: var(--gold); }
+  .pill.more { justify-content: center; color: var(--dim); }
+  .dial { height: 54px; position: relative; touch-action: none; cursor: ew-resize; border-radius: 8px; background: #ffffff08; }
+  .dial canvas { width: 100%; height: 100%; display: block; }
+  .dial::after { content: ""; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 2px; margin-left: -1px; background: var(--gold); border-radius: 1px; }
+  .dial label { position: absolute; left: 8px; top: 4px; font-size: 10px; color: var(--dim); letter-spacing: .8px; }
+  .big { display: flex; gap: 8px; }
+  .big button { flex: 1; padding: 12px 4px; border-radius: 10px; background: #1e1e22; border: 1px solid #2e2e33; font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .big button.on { border-color: var(--gold); color: var(--gold); background: #2a2416; }
+  .hint { font-size: 11.5px; color: var(--faint); margin-top: 8px; }
+  .pinrow .pin { color: var(--faint); }
+  .pinrow .pin.on { color: var(--gold); }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top"></div>'); topbar.append(badgesEl()); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer);
+
+/* A horizontal ruler: drag sideways to change a number, like a lens ring. */
+function dial(get, set, { min, max, step, label = '', major = 10 }) {
+  const el = h(`<div class="dial"><canvas></canvas><label>${label}</label></div>`), cv = el.firstChild, g = cv.getContext('2d');
+  const px = 9; // pixels per step
+  function paint() {
+    const w = cv.clientWidth, hh = cv.clientHeight, d = devicePixelRatio; if (!w) return requestAnimationFrame(paint);
+    cv.width = w * d; cv.height = hh * d; g.scale(d, d);
+    const v = get(), n0 = Math.round(min / step);
+    for (let x = 0; x < w; x++) { }
+    for (let i = Math.ceil((v - (w / 2) / px * step) / step); i * step <= v + (w / 2) / px * step; i++) {
+      const val = i * step; if (val < min - 1e-9 || val > max + 1e-9) continue;
+      const x = w / 2 + (val - v) / step * px, isMaj = Math.abs(Math.round(i - n0) % major) === 0;
+      g.strokeStyle = isMaj ? '#ddd' : '#666'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(x, hh - 8); g.lineTo(x, hh - (isMaj ? 26 : 16)); g.stroke();
+      if (isMaj) { g.fillStyle = '#aaa'; g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText(+val.toFixed(2), x, hh - 30); }
+    }
+  }
+  let x0 = null, v0;
+  el.onpointerdown = e => { x0 = e.clientX; v0 = get(); el.setPointerCapture(e.pointerId); };
+  el.onpointermove = e => { if (x0 === null) return; let v = v0 - (e.clientX - x0) / px * step; v = Math.round(v / step) * step; set(+Math.min(max, Math.max(min, v)).toFixed(4)); };
+  el.onpointerup = () => x0 = null;
+  return bind(el, paint);
+}
+const big = (opts, isOn, pick) => {
+  const el = h('<div class="big"></div>');
+  opts.forEach(([v, label, ic]) => { const b = h(`<button>${ic ? icon(ic) : ''}${label}</button>`); b.onclick = () => pick(v); el.append(b); });
+  return bind(el, () => [...el.children].forEach((b, i) => b.classList.toggle('on', isOn(opts[i][0]))));
+};
+const set = k => v => State.set(k, v), get = k => () => State.s[k];
+
+/* Every chip the strip can hold. Some combine two app settings into one
+   control (stream + remote control, CSV on + interval). */
+const PILLS = {
+  palette: { tag: 'PAL', val: () => State.s.palette, build: c => c.append(big(Object.keys(PALETTES).map(p => [p, `<span class="swatch" style="width:100%;height:16px;background:${gradientCss(p)}"></span>${p}`]), v => State.s.palette === v, set('palette'))) },
+  scale: { tag: 'SCALE', val: () => State.s.fixedScale ? valueText('fixedRange') : 'AUTO', lit: () => State.s.fixedScale,
+    build: c => {
+      c.append(big([[false, 'Follows scene'], [true, 'Fixed range']], v => State.s.fixedScale === v, set('fixedScale')));
+      const more = h('<div style="display:grid;gap:6px;margin-top:10px"></div>'); c.append(more);
+      bind(more, () => {
+        if (more.dataset.m === String(State.s.fixedScale)) return; more.dataset.m = State.s.fixedScale; more.innerHTML = '';
+        if (State.s.fixedScale) more.append(dial(get('fixedMax'), v => State.set('fixedMax', Math.max(v, State.s.fixedMin + 1)), { min: -20, max: 200, step: 1, label: 'MAX' }), dial(get('fixedMin'), v => State.set('fixedMin', Math.min(v, State.s.fixedMax - 1)), { min: -20, max: 200, step: 1, label: 'MIN' }));
+        else more.append(dial(get('minSpan'), set('minSpan'), { min: 0, max: 20, step: 1, label: 'MIN SPAN', major: 5 }));
+      });
+    } },
+  unit: { tag: 'UNIT', val: () => State.s.unit, build: c => c.append(big(S.unit.options.map(u => [u, u]), v => State.s.unit === v, set('unit'))) },
+  emissivity: { tag: 'ε', tiny: true, val: () => State.s.emissivity.toFixed(2), lit: () => State.s.emissivity !== .95,
+    build: c => { c.append(dial(get('emissivity'), set('emissivity'), { min: .1, max: 1, step: .01, major: 10 })); c.append(h('<div class="hint">0.95 matte, skin, paint · 0.9 wood · 0.6 rusty metal · 0.2 shiny metal</div>')); } },
+  distance: { tag: 'DIST', tiny: true, val: () => State.s.distance.toFixed(1) + ' m', build: c => c.append(dial(get('distance'), set('distance'), { min: .2, max: 10, step: .1 })) },
+  reflectedTemp: { tag: 'REFL', tiny: true, val: () => valueText('reflectedTemp'), build: c => c.append(dial(get('reflectedTemp'), set('reflectedTemp'), { min: -20, max: 60, step: 1 })) },
+  orient: { tag: 'ORIENT', val: () => `${State.s.rotation}°${State.s.mirror ? ' ⇋' : ''}`, lit: () => State.s.rotation || State.s.mirror || State.s.viewTurns,
+    build: c => {
+      const el = h('<div class="big"></div>');
+      const items = [['rotation', 'rotate', () => 'Image ' + State.s.rotation + '°'], ['mirror', 'mirror', () => 'Mirror'], ['viewTurns', 'turn', () => 'Display ' + State.s.viewTurns + '°']];
+      items.forEach(([k, ic, lbl]) => { const b = h(`<button>${icon(ic)}<span></span></button>`); b.onclick = () => State.set(k, k === 'mirror' ? !State.s.mirror : (State.s[k] + 90) % 360); el.append(bind(b, () => { b.lastChild.textContent = lbl(); b.classList.toggle('on', !!State.s[k]); })); });
+      c.append(el);
+    } },
+  show: { tag: 'SHOW', val: () => [['showClock', '🕑'], ['showScale', '▮'], ['showCentre', '+'], ['showMax', '▲'], ['showMin', '▽']].filter(([k]) => State.s[k]).map(x => x[1]).join(' ') || 'none',
+    build: c => {
+      const el = h('<div class="big" style="flex-wrap:wrap"></div>');
+      [['showClock', 'Clock', 'clock'], ['showScale', 'Bar', 'bar'], ['showCentre', 'Centre', 'target'], ['showMax', 'Max', 'markers'], ['showMin', 'Min', 'markers']].forEach(([k, l, ic]) => { const b = h(`<button style="flex:1 1 18%">${icon(ic)}${l}</button>`); b.onclick = () => State.set(k, !State.s[k]); el.append(bind(b, () => b.classList.toggle('on', State.s[k]))); });
+      c.append(el, h('<div class="hint" style="margin-top:12px">Label outline</div>'));
+      c.lastChild.after(big(S.labelOutline.options.map(o => [o, o]), v => State.s.labelOutline === v, set('labelOutline')));
+    } },
+  shutter: { tag: 'SHUTTER', val: () => State.s.autoShutter ? 'AUTO' : 'MANUAL', build: c => { c.append(big([[true, 'Automatic'], [false, 'Manual only']], v => State.s.autoShutter === v, set('autoShutter'))); } },
+  shading: { tag: 'SHADING', val: () => State.s.lensShading ? 'ON' : 'OFF', build: c => { c.append(big([[true, 'Corrected'], [false, 'Raw']], v => State.s.lensShading === v, set('lensShading'))); const b = h('<button class="btn" style="margin-top:10px;width:100%">Measure again…</button>'); b.onclick = () => runAction('measureShading'); c.append(b); } },
+  log: { tag: 'CSV', val: () => State.s.csv ? State.s.csvInterval + ' s' : 'OFF', lit: () => State.s.csv,
+    build: c => c.append(big([[0, 'Off'], [.5, '0.5 s'], [1, '1 s'], [5, '5 s'], [10, '10 s']], v => v === 0 ? !State.s.csv : State.s.csv && State.s.csvInterval === v, v => State.set(v ? { csv: true, csvInterval: v } : { csv: false }))) },
+  live: { tag: 'LIVE', val: () => !State.s.stream ? 'OFF' : State.s.remote ? 'CONTROL' : 'VIEW', lit: () => State.s.stream,
+    build: c => {
+      c.append(big([['off', 'Off'], ['view', 'Watch only', 'eye'], ['remote', 'Watch + control', 'wifi']], v => v === (!State.s.stream ? 'off' : State.s.remote ? 'remote' : 'view'), v => State.set({ stream: v !== 'off', remote: v === 'remote' })));
+      const info = h('<div class="hint" style="font-family:monospace;font-size:13px;color:var(--text)">http://192.168.178.31:8080/ · 2 viewers</div>');
+      c.append(bind(info, () => info.style.display = State.s.stream ? '' : 'none'));
+    } },
+  mic: { tag: 'MIC', val: () => State.s.recordAudio ? 'ON' : 'OFF', lit: () => State.s.recordAudio, build: c => c.append(big([[true, 'Record sound', 'mic'], [false, 'Silent']], v => State.s.recordAudio === v, set('recordAudio'))) },
+  tnr: { tag: 'TNR', tiny: true, val: () => State.s.tnr, build: c => c.append(dial(get('tnr'), set('tnr'), { min: 0, max: 3, step: 1, major: 1 })) },
+  dde: { tag: 'DDE', tiny: true, val: () => State.s.dde, build: c => c.append(dial(get('dde'), set('dde'), { min: 0, max: 8, step: 1, major: 1 })) },
+};
+if (!State.s.strip) State.s.strip = ['palette', 'scale', 'emissivity', 'orient', 'show', 'shutter', 'log', 'live'];
+
+const adjust = h('<div class="adjust"><div class="inner"></div></div>');
+const strip = h('<div class="strip"></div>');
+document.body.append(adjust, strip);
+let openKey = null;
+function openPill(k) {
+  openKey = openKey === k ? null : k;
+  adjust.classList.toggle('open', !!openKey);
+  renderStrip();
+  if (!openKey) return;
+  const p = PILLS[k], inner = adjust.firstChild; inner.innerHTML = '';
+  const title = h(`<div class="title"><span>${p.tag === 'ε' ? 'Emissivity' : p.tag}</span><b></b></div>`);
+  inner.append(bind(title, () => title.lastChild.textContent = p.val()));
+  p.build(inner);
+}
+function renderStrip() {
+  strip.innerHTML = '';
+  State.s.strip.filter(k => PILLS[k] && (!PILLS[k].tiny || isTiny())).forEach(k => {
+    const p = PILLS[k], el = h(`<button class="pill"><small>${p.tag}</small><span></span></button>`);
+    el.onclick = () => openPill(k);
+    bind(el, () => { el.lastChild.textContent = p.val(); el.classList.toggle('on', openKey === k); el.classList.toggle('lit', !!(p.lit && p.lit())); });
+    let t; el.onpointerdown = () => t = setTimeout(() => allPage.open(), 600); el.onpointerup = el.onpointerleave = () => clearTimeout(t);
+    strip.append(el);
+  });
+  const more = h(`<button class="pill more">${icon('more')}</button>`); more.onclick = () => allPage.open(); strip.append(more);
+}
+// The full list: every setting, with a pin to put it in the strip.
+const allPage = pageEl('All settings', body => {
+  body.append(h('<div class="row"><div class="txt"><div class="desc">Tap ★ to put a setting in the strip above the shutter. Long-press a chip in the strip to come back here.</div></div></div>'));
+  const groups = { Picture: ['palette', 'scale', 'unit', 'show', 'orient'], Measurement: ['emissivity', 'distance', 'reflectedTemp', 'shutter', 'shading'], Camera: ['tnr', 'dde'], Capture: ['mic', 'log', 'live'] };
+  Object.entries(groups).forEach(([g, keys]) => {
+    body.append(sectionEl(g));
+    keys.filter(k => !PILLS[k].tiny || isTiny()).forEach(k => {
+      const p = PILLS[k], r = h(`<div class="row pinrow"><div class="txt"><div class="lbl">${p.tag === 'ε' ? 'Emissivity' : p.tag[0] + p.tag.slice(1).toLowerCase()}</div><div class="desc"></div></div><button class="pin">${icon('star')}</button></div>`);
+      bind(r, () => { r.querySelector('.desc').textContent = p.val(); r.querySelector('.pin').classList.toggle('on', State.s.strip.includes(k)); });
+      r.querySelector('.pin').onclick = () => { const s = State.s.strip.slice(); const i = s.indexOf(k); i < 0 ? s.push(k) : s.splice(i, 1); State.set('strip', s); renderStrip(); };
+      body.append(r);
+    });
+  });
+  body.append(sectionEl('Other'), rowEl('streamFps', { desc: false }), rowEl('airTemp', { desc: false }), rowEl('transmittance', { desc: false }), rowEl('snr', { desc: false }), rowEl('diagnostics'), rowEl('agcLab'), rowEl('about'));
+});
+State.on((s, k) => { if (k === 'camera' || !k) renderStrip(); });
+renderStrip();
+document.body.append(toolbar({ settingsIcon: 'grid', settingsLabel: 'All', onSettings: () => allPage.open() }));
+</script>
+</body></html>

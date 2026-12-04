@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7 · Scenarios</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; flex: none; }
+  .top .sp { flex: 1; }
+  .top .tune { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); padding: 6px 10px; }
+  .scen { flex: none; display: flex; gap: 4px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none; scroll-snap-type: x mandatory; }
+  .scen button { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 18px; font-size: 13px; color: var(--dim); scroll-snap-align: center; }
+  .scen button.on { background: #2a2416; color: var(--gold); }
+  .knobs { flex: none; margin: 8px 10px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 0; min-height: 60px; }
+  .knobs .why { padding: 8px 14px 2px; font-size: 12px; color: var(--dim); line-height: 1.35; }
+  .knobs .row { padding: 6px 14px; min-height: 40px; }
+  .knobs .row.stack { gap: 6px; }
+  .knobs .pad { padding: 6px 14px; }
+  .mat { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .applied { font-size: 11px; color: var(--faint); padding: 2px 14px 6px; }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h(`<div class="top"></div>`);
+topbar.append(badgesEl(), h('<span class="sp"></span>'), h(`<button class="tune">${icon('sliders', 'sm')}Fine-tune</button>`));
+document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer);
+
+const pad = (...e) => { const d = h('<div class="pad"></div>'); d.append(...e); return d; };
+const why = t => h(`<div class="why">${t}</div>`);
+function materials() {
+  const m = h('<div class="mat"></div>');
+  [['Matte, skin, paint', .95], ['Wood', .9], ['Plastic', .92], ['Brick', .93], ['Rusty metal', .65], ['Shiny metal', .2]].forEach(([n, v]) => {
+    const b = h(`<button class="chip">${n}</button>`); b.onclick = () => State.set('emissivity', v);
+    m.append(bind(b, () => b.classList.toggle('on', Math.abs(State.s.emissivity - v) < .005)));
+  });
+  return pad(m);
+}
+/* Each scenario sets a bundle of settings when chosen and then shows only
+   the two or three knobs that matter for it. */
+const SCEN = [
+  { id: 'hot', ic: 'markers', label: 'Find hot spots', apply: { fixedScale: false, showMax: true, showMin: false, showCentre: false, palette: 'Iron' },
+    text: 'Colours follow the scene, the hottest spot is marked.', knobs: c => c.append(pad(paletteChips()), rowEl('minSpan', { desc: false })) },
+  { id: 'measure', ic: 'thermo', label: 'Measure a surface', apply: { showCentre: true, showMax: false, showMin: false },
+    text: 'Aim the centre cross at the surface, or long-press to add points.',
+    knobs: c => { if (isTiny()) c.append(materials(), rowEl('distance', { desc: false, tag: false })); else c.append(why('The T2S+ assumes emissivity 0.95: matte, painted and organic surfaces. Bare metal reads far too cold.'), rowEl('lensShading', { desc: false })); c.append(pad(segEl('unit', { full: true }))); } },
+  { id: 'compare', ic: 'bar', label: 'Compare pictures', apply: { fixedScale: true, showClock: true, showScale: true },
+    text: 'A fixed colour range, so the same colour means the same temperature in every photo.', knobs: c => c.append(rowEl('fixedRange', { desc: false }), pad(paletteChips())) },
+  { id: 'log', ic: 'chart', label: 'Log over time', apply: { csv: true, showClock: true },
+    text: 'Records hottest, coldest, centre and every point to a CSV file. A CSV button appears by the shutter.', knobs: c => c.append(rowEl('csvInterval', { desc: false }), rowEl('autoShutter', { desc: false })) },
+  { id: 'show', ic: 'wifi', label: 'Show on a big screen', apply: { stream: true },
+    text: 'Open the address in any browser in this Wi-Fi. No password.', knobs: c => c.append(rowEl('streamUrl'), rowEl('remote', { desc: false }), rowEl('streamFps', { desc: false })) },
+  { id: 'look', ic: 'cam', label: 'Just look', apply: { fixedScale: false, showMax: true, showMin: true, showCentre: true, csv: false },
+    text: 'Everything on automatic.', knobs: c => c.append(pad(paletteChips())) },
+];
+const scen = h('<div class="scen"></div>'), knobs = h('<div class="knobs"></div>');
+viewer.after(scen, knobs);
+let cur = State.s.scenario || 'look';
+function pick(id, apply) {
+  cur = id; const sc = SCEN.find(s => s.id === id);
+  if (apply) { State.set(Object.assign({ scenario: id }, sc.apply)); }
+  [...scen.children].forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  knobs.innerHTML = ''; knobs.append(why(sc.text)); sc.knobs(knobs);
+  const list = Object.entries(sc.apply).map(([k, v]) => `${S[k] ? S[k].label : k} ${typeof v === 'boolean' ? (v ? 'on' : 'off') : v}`).join(' · ');
+  knobs.append(h(`<div class="applied">Set: ${list}</div>`));
+}
+SCEN.forEach(s => { const b = h(`<button data-id="${s.id}">${icon(s.ic, 'sm')}${s.label}</button>`); b.onclick = () => pick(s.id, true); scen.append(b); });
+State.on((s, k) => { if (k === 'camera' || !k) pick(cur); });
+pick(cur);
+
+// Everything else, still reachable, in the plain list.
+const tune = pageEl('Fine-tune', body => {
+  body.append(h('<div class="row"><div class="txt"><div class="desc">Scenarios change these for you. Anything you change here stays until you pick another scenario.</div></div></div>'));
+  GROUPS.forEach(g => { const keys = SCHEMA.filter(d => d.group === g && available(d.key)); if (!keys.length) return; body.append(sectionEl(g)); keys.forEach(d => body.append(rowEl(d.key, { desc: false }))); });
+});
+topbar.querySelector('.tune').onclick = () => tune.open();
+document.body.append(toolbar({ settingsIcon: 'sliders', settingsLabel: 'Fine-tune', onSettings: () => tune.open() }));
+</script>
+</body></html>

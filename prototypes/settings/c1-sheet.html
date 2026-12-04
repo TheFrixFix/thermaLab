@@ -1,0 +1,134 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1 · One sheet</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { height: 40px; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; flex: none; }
+  .sheet { flex: none; height: 0; background: var(--panel); border-radius: 18px 18px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; transition: height .25s ease; overflow: hidden; }
+  .sheet.half { height: 46%; }
+  .sheet.full { height: 82%; }
+  .grab { height: 22px; display: flex; justify-content: center; align-items: center; flex: none; cursor: grab; touch-action: none; }
+  .grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: #555; }
+  .tabs { display: flex; gap: 2px; padding: 0 8px; flex: none; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+  .tabs button { padding: 8px 11px 10px; font-size: 13px; color: var(--dim); display: flex; flex-direction: column; align-items: center; gap: 3px; border-bottom: 2px solid transparent; flex: none; }
+  .tabs button.on { color: var(--gold); border-color: var(--gold); }
+  .tabs svg { width: 19px; height: 19px; }
+  .content { flex: 1; overflow-y: auto; padding-bottom: 20px; }
+  .content .row { padding: 9px 16px; min-height: 44px; }
+  .sub { padding: 14px 16px 6px; font-size: 11px; color: var(--dim); letter-spacing: .8px; text-transform: uppercase; }
+  .palcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px; }
+  .palcards button { border-radius: 8px; border: 2px solid transparent; padding: 0 0 6px; background: #2a2a2e; font-size: 12px; overflow: hidden; }
+  .palcards button div { height: 34px; margin-bottom: 6px; }
+  .palcards button.on { border-color: var(--gold); }
+  .pad { padding: 0 16px; }
+  .presets { display: flex; gap: 6px; overflow-x: auto; padding: 2px 16px 6px; scrollbar-width: none; }
+  .scalepreview { margin: 6px 16px 0; height: 16px; border-radius: 4px; position: relative; }
+  .scalepreview span { position: absolute; top: 20px; font-size: 12px; color: var(--dim); }
+  .qr { width: 96px; height: 96px; background: repeating-conic-gradient(#fff 0 25%, #000 0 50%) 0 0/16px 16px; border: 6px solid #fff; border-radius: 4px; }
+  .toolbar.compact .modes { display: none; }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top"></div>'); topbar.append(badgesEl()); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const viewerApi = mountViewer(viewer);
+
+const TABS = [
+  ['look', 'Look', 'palette'], ['scale', 'Scale', 'bar'], ['measure', 'Measure', 'thermo'],
+  ['record', 'Record', 'chart'], ['share', 'Share', 'wifi'], ['more', 'More', 'more'],
+];
+const sheet = h(`<div class="sheet"><div class="grab"></div><div class="tabs"></div><div class="content"></div></div>`);
+document.body.append(sheet);
+const tabs = sheet.querySelector('.tabs'), content = sheet.querySelector('.content');
+let tab = 'look';
+TABS.forEach(([id, label, ic]) => {
+  const b = h(`<button data-t="${id}">${icon(ic)}${label}</button>`);
+  b.onclick = () => { tab = id; render(); if (!sheet.classList.contains('full') && !sheet.classList.contains('half')) setSnap('half'); };
+  tabs.append(b);
+});
+const sub = t => h(`<div class="sub">${t}</div>`);
+const chipToggle = (key, label, ic) => { const b = h(`<button class="chip">${icon(ic, 'sm')}${label}</button>`); b.onclick = () => State.set(key, !State.s[key]); return bind(b, () => b.classList.toggle('on', State.s[key])); };
+const chipStep = (key, ic, f) => { const b = h(`<button class="chip">${icon(ic, 'sm')}<span></span></button>`); b.onclick = () => State.set(key, (State.s[key] + 90) % 360); return bind(b, () => b.lastChild.textContent = f(State.s[key])); };
+const wrap = (...items) => { const d = h('<div class="chips pad"></div>'); d.append(...items); return d; };
+
+const BUILD = {
+  look(c) {
+    const pc = h('<div class="palcards"></div>');
+    Object.keys(PALETTES).forEach(p => { const b = h(`<button><div style="background:${gradientCss(p)}"></div>${p}</button>`); b.onclick = () => State.set('palette', p); pc.append(bind(b, () => b.classList.toggle('on', State.s.palette === p))); });
+    c.append(sub('Palette'), pc);
+    c.append(sub('In the picture'), wrap(chipToggle('showClock', 'Clock', 'clock'), chipToggle('showScale', 'Colour bar', 'bar'), chipToggle('showCentre', 'Centre', 'target'), chipToggle('showMax', 'Hottest', 'markers'), chipToggle('showMin', 'Coldest', 'markers')));
+    const move = h(`<button class="chip">${icon('drag', 'sm')}Move clock &amp; bar…</button>`); move.onclick = () => toast('Drag clock or colour bar in the picture');
+    c.append(sub('Orientation'), wrap(chipStep('rotation', 'rotate', v => 'Image ' + v + '°'), chipToggle('mirror', 'Mirror', 'mirror'), chipStep('viewTurns', 'turn', v => 'Display ' + v + '°'), move));
+    c.append(sub('Labels'), h('<div class="pad"></div>')); c.lastChild.append(segEl('labelOutline', { full: true }));
+    if (isTiny()) { c.append(sub('Camera processing <span class="tag">P2 Pro</span>')); ['tnr', 'snr', 'dde'].forEach(k => c.append(rowEl(k, { desc: false, tag: false }))); }
+  },
+  scale(c) {
+    const pv = h('<div class="scalepreview"><span style="left:0"></span><span style="right:0"></span></div>');
+    c.append(sub('Colour bar now'), bind(pv, () => { pv.style.background = gradientCss(State.s.palette); }));
+    setInterval(() => { if (!pv.isConnected) return; const [lo, hi] = viewerApi.scale; pv.children[0].textContent = fmtT(lo); pv.children[1].textContent = fmtT(hi); }, 300);
+    c.append(h('<div style="height:24px"></div>'));
+    const mode = h('<div class="seg full"><button>Follows scene</button><button>Fixed range</button></div>');
+    mode.children[0].onclick = () => State.set('fixedScale', false); mode.children[1].onclick = () => State.set('fixedScale', true);
+    c.append(h('<div class="pad"></div>')); c.lastChild.append(bind(mode, () => { mode.children[0].classList.toggle('on', !State.s.fixedScale); mode.children[1].classList.toggle('on', State.s.fixedScale); }));
+    const range = rowEl('fixedRange', { desc: false }), span = rowEl('minSpan');
+    c.append(range, span);
+    bind(range, () => range.style.display = State.s.fixedScale ? '' : 'none');
+    bind(span, () => span.style.display = State.s.fixedScale ? 'none' : '');
+    c.append(sub('Unit'), h('<div class="pad"></div>')); c.lastChild.append(segEl('unit', { full: true }));
+  },
+  measure(c) {
+    if (isTiny()) {
+      c.append(sub('Surface <span class="tag">P2 Pro</span>'));
+      const pr = h('<div class="presets"></div>');
+      [['Matte / skin', .95], ['Painted', .93], ['Wood', .9], ['Plastic', .92], ['Rusty metal', .65], ['Shiny metal', .2]].forEach(([n, v]) => {
+        const b = h(`<button class="chip">${n} <b style="opacity:.6">${v}</b></button>`); b.onclick = () => State.set('emissivity', v);
+        pr.append(bind(b, () => b.classList.toggle('on', Math.abs(State.s.emissivity - v) < .005)));
+      });
+      c.append(pr, rowEl('emissivity', { desc: false, tag: false }));
+      const det = h('<details style="padding:0 0 4px"><summary style="padding:8px 16px;color:var(--dim);font-size:13px">Distance, reflected and air temperature, transmittance</summary></details>');
+      ['distance', 'reflectedTemp', 'airTemp', 'transmittance'].forEach(k => det.append(rowEl(k, { desc: false, tag: false })));
+      c.append(det);
+    } else {
+      c.append(h('<div class="row"><div class="txt"><div class="desc">Emissivity 0.95 is fixed for the T2S+ (fits matte, painted and organic surfaces). Connect a P2 Pro to see measurement parameters here.</div></div></div>'));
+    }
+    c.append(sub('Calibration'));
+    ['autoShutter', 'lensShading', 'measureShading'].forEach(k => c.append(rowEl(k)));
+  },
+  record(c) {
+    c.append(sub('Video'), rowEl('recordAudio'), sub('Temperature log'), rowEl('csv'), rowEl('csvInterval', { desc: false }));
+  },
+  share(c) {
+    c.append(rowEl('stream'));
+    const box = h(`<div class="row"><div class="qr"></div><div class="txt"><div class="lbl" style="font-family:monospace;font-size:13px">192.168.178.31:8080</div><div class="desc">Scan or open in any browser in this Wi-Fi · 2 viewers</div><div style="display:flex;gap:6px;margin-top:8px"><button class="btn">Copy</button><button class="btn">Share</button></div></div></div>`);
+    c.append(bind(box, () => box.style.display = State.s.stream ? '' : 'none'));
+    c.append(rowEl('remote'), rowEl('streamFps', { desc: false }));
+  },
+  more(c) {
+    c.append(h(`<div class="row"><span class="ic">${icon('cam')}</span><div class="txt"><div class="lbl">${State.s.camera}</div><div class="desc">${isTiny() ? 'Tiny1-C · calibrates itself' : 'Xtherm · hardware V2'}</div></div></div>`));
+    ['diagnostics', 'agcLab', 'about'].forEach(k => c.append(rowEl(k, { icon: true })));
+  },
+};
+function render() {
+  [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  content.innerHTML = ''; BUILD[tab](content);
+}
+function setSnap(s) {
+  sheet.classList.remove('half', 'full'); if (s) sheet.classList.add(s);
+  tb.classList.toggle('compact', !!s);
+}
+// Drag the handle: up = full, down = half/closed.
+let y0 = null;
+sheet.querySelector('.grab').addEventListener('pointerdown', e => { y0 = e.clientY; e.target.setPointerCapture(e.pointerId); });
+sheet.querySelector('.grab').addEventListener('pointerup', e => {
+  const dy = e.clientY - y0; y0 = null;
+  const full = sheet.classList.contains('full');
+  if (Math.abs(dy) < 6) setSnap(full ? 'half' : 'full');
+  else if (dy < 0) setSnap('full'); else setSnap(full ? 'half' : null);
+});
+const tb = toolbar({ settingsIcon: 'sliders', settingsLabel: 'Adjust', onSettings: () => setSnap(sheet.classList.contains('half') || sheet.classList.contains('full') ? null : 'half') });
+document.body.append(tb);
+render();
+</script>
+</body></html>

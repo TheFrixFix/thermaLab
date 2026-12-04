@@ -1,0 +1,93 @@
+/* Shared look of all settings prototypes: dark app chrome, gold accent,
+   controls that every concept reuses. */
+:root {
+  --bg: #0e0e10;
+  --panel: #1b1b1e;
+  --panel2: #232327;
+  --line: #333338;
+  --text: #eeeef0;
+  --dim: #9a9aa2;
+  --faint: #66666e;
+  --gold: #d4a84b;
+  --gold-dim: #d4a84b33;
+  --red: #ff5a4e;
+  --blue: #4ea2ff;
+  --teal: #2bb3a3;
+  --radius: 10px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+body { display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; font-size: 14px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input[type=range] { width: 100%; accent-color: var(--gold); }
+svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.sm { width: 17px; height: 17px; }
+
+/* Fake Android status bar, also the spot the harness puts its switcher on phones. */
+.statusbar { height: 26px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 12px; color: var(--dim); }
+
+/* Viewer: the live thermal picture. */
+.viewer { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.viewer canvas { display: block; touch-action: none; transition: transform .25s; }
+
+/* Standard bottom toolbar (shutter, release, settings). */
+.toolbar { flex: none; padding: 4px 12px 14px; }
+.modes { display: flex; justify-content: center; gap: 4px; height: 30px; align-items: center; }
+.modes button { padding: 6px 14px; font-size: 13px; font-weight: 600; letter-spacing: 1.6px; color: #ffffffb0; }
+.modes button.on { color: var(--gold); }
+.tools { display: flex; justify-content: space-evenly; align-items: center; }
+.toolbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #ffffffd0; width: 72px; }
+.toolbtn.disabled { opacity: .35; }
+.release { width: 70px; height: 70px; border-radius: 50%; border: 4px solid #fff; display: flex; align-items: center; justify-content: center; }
+.release::after { content: ""; width: 54px; height: 54px; border-radius: 50%; background: #fff; transition: all .15s; }
+.release.video::after { background: var(--red); width: 26px; height: 26px; }
+.release.rec::after { background: var(--red); width: 24px; height: 24px; border-radius: 4px; }
+
+/* Controls */
+.switch { width: 42px; height: 24px; border-radius: 12px; background: #3a3a40; position: relative; flex: none; transition: background .15s; }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #bbb; transition: all .15s; }
+.switch.on { background: var(--gold); }
+.switch.on::after { left: 21px; background: #111; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+.seg button { padding: 6px 10px; font-size: 13px; border-left: 1px solid var(--line); white-space: nowrap; }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: var(--gold); color: #111; font-weight: 600; }
+.seg.full { width: 100%; }
+.seg.full button { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 6px; background: #2a2a2e; border: 1px solid #3a3a40; font-size: 13px; white-space: nowrap; }
+.chip.on { background: var(--gold); border-color: var(--gold); color: #111; }
+.swatch { width: 22px; height: 10px; border-radius: 2px; flex: none; }
+.btn { padding: 9px 14px; border-radius: 8px; background: #2a2a2e; border: 1px solid #3a3a40; font-size: 13px; }
+.btn.primary { background: var(--gold); color: #111; border-color: var(--gold); font-weight: 600; }
+.btn:disabled { opacity: .4; }
+
+/* A setting row as list item. */
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; min-height: 52px; }
+.row .txt { flex: 1; min-width: 0; }
+.row .lbl { font-size: 15px; }
+.row .desc { font-size: 12.5px; color: var(--dim); margin-top: 2px; line-height: 1.35; }
+.row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.row.stack .head { display: flex; align-items: baseline; gap: 8px; }
+.row.stack .head .val { margin-left: auto; color: var(--gold); font-variant-numeric: tabular-nums; font-size: 13px; }
+.row.disabled { opacity: .4; pointer-events: none; }
+.row.action { cursor: pointer; }
+.row.action .lbl { color: var(--text); }
+.row .ic { color: var(--dim); }
+.section { padding: 20px 16px 4px; font-size: 12px; font-weight: 600; letter-spacing: .8px; color: var(--gold); text-transform: uppercase; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: #ffffff14; color: var(--dim); margin-left: 6px; vertical-align: 2px; letter-spacing: .3px; }
+
+.badge { font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 5px; letter-spacing: .5px; }
+
+/* Full-screen page that slides over the viewer (classic settings page). */
+.page { position: absolute; inset: 0; background: var(--bg); z-index: 50; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .22s ease; }
+.page.open { transform: none; }
+.page .appbar { height: 56px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 8px 0 12px; font-size: 19px; }
+.page .appbar button { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.page .body { flex: 1; overflow-y: auto; padding-bottom: 30px; }
+
+.toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); background: #333; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; z-index: 200; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 150; transition: opacity .3s; }

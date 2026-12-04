@@ -1,0 +1,96 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 · Side rail</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { height: 40px; display: flex; align-items: center; justify-content: flex-start; padding: 0 12px; flex: none; }
+  .stage { flex: 1; min-height: 0; display: flex; position: relative; }
+  .stage .viewer { flex: 1; }
+  .rail { width: 58px; flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 0; border-left: 1px solid #ffffff10; background: #0b0b0d; z-index: 30; overflow-y: auto; scrollbar-width: none; }
+  .rail button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; color: var(--dim); position: relative; }
+  .rail button small { font-size: 9.5px; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .rail button.on { color: var(--gold); }
+  .rail button.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--gold); }
+  .rail button.lit small { color: var(--gold); }
+  .rail .dot { position: absolute; top: 6px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
+  .fly { position: absolute; top: 0; bottom: 0; right: 58px; width: min(300px, 78%); background: #18181bee; backdrop-filter: blur(10px); border-left: 1px solid var(--line); z-index: 20; transform: translateX(110%); transition: transform .2s ease; display: flex; flex-direction: column; }
+  .fly.open { transform: none; }
+  .fly .fh { display: flex; align-items: center; padding: 12px 8px 6px 16px; font-size: 16px; font-weight: 600; flex: none; }
+  .fly .fh span { flex: 1; }
+  .fly .fb { overflow-y: auto; flex: 1; padding-bottom: 16px; }
+  .fly .row { padding: 8px 16px; min-height: 42px; }
+  .fly .pad { padding: 4px 16px 8px; }
+  .fly .sub { padding: 12px 16px 2px; font-size: 11px; color: var(--dim); letter-spacing: .8px; text-transform: uppercase; }
+  .palcol { display: grid; gap: 8px; }
+  .palcol button { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; border: 1px solid transparent; }
+  .palcol button.on { border-color: var(--gold); background: #2a2416; }
+  .palcol button div { width: 90px; height: 22px; border-radius: 4px; }
+  .toolbar .modes { height: 26px; }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top"></div>'); topbar.append(badgesEl()); document.body.append(topbar);
+const stage = h('<div class="stage"><div class="viewer"></div><div class="fly"><div class="fh"><span></span><button data-x>' + icon('close', 'sm') + '</button></div><div class="fb"></div></div><div class="rail"></div></div>');
+document.body.append(stage);
+const V = mountViewer(stage.querySelector('.viewer'));
+const fly = stage.querySelector('.fly'), fb = fly.querySelector('.fb'), rail = stage.querySelector('.rail');
+
+const sub = t => h(`<div class="sub">${t}</div>`);
+const pad = (...e) => { const d = h('<div class="pad"></div>'); d.append(...e); return d; };
+const R = (...keys) => keys.map(k => rowEl(k, { desc: false, tag: false }));
+
+const ITEMS = [
+  { id: 'palette', ic: 'palette', label: 'Palette', val: () => State.s.palette.split(' ')[0],
+    build: c => {
+      const col = h('<div class="palcol pad"></div>');
+      Object.keys(PALETTES).forEach(p => { const b = h(`<button><div style="background:${gradientCss(p)}"></div>${p}</button>`); b.onclick = () => State.set('palette', p); col.append(bind(b, () => b.classList.toggle('on', State.s.palette === p))); });
+      c.append(col);
+      if (isTiny()) c.append(sub('Camera processing'), ...R('tnr', 'snr', 'dde'));
+    } },
+  { id: 'scale', ic: 'bar', label: 'Scale', val: () => State.s.fixedScale ? 'fixed' : 'auto', lit: () => State.s.fixedScale,
+    build: c => c.append(...R('fixedScale', 'fixedRange', 'minSpan'), sub('Unit'), pad(segEl('unit', { full: true }))) },
+  { id: 'show', ic: 'eye', label: 'Show', val: () => ['showClock', 'showScale', 'showCentre', 'showMax', 'showMin'].filter(k => State.s[k]).length + '/5',
+    build: c => c.append(...['showClock', 'showScale', 'showCentre', 'showMax', 'showMin'].map(k => rowEl(k, { icon: true, desc: false })), sub('Label outline'), pad(segEl('labelOutline', { full: true }))) },
+  { id: 'orient', ic: 'rotate', label: 'Orient', val: () => State.s.rotation + '°', lit: () => State.s.rotation || State.s.mirror || State.s.viewTurns,
+    build: c => c.append(sub('Image'), pad(segEl('rotation', { full: true })), rowEl('mirror', { desc: false }), sub('Whole display'), pad(segEl('viewTurns', { full: true })), h('<div class="pad" style="font-size:12px;color:var(--dim)">Turns image, colour bar and labels for landscape use.</div>')) },
+  { id: 'measure', ic: 'thermo', label: 'Measure', val: () => isTiny() ? 'ε' + State.s.emissivity.toFixed(2) : (State.s.autoShutter ? 'auto' : 'manual'), lit: () => isTiny() && State.s.emissivity !== .95,
+    build: c => { if (isTiny()) c.append(sub('Object'), ...R('emissivity', 'distance', 'reflectedTemp', 'airTemp', 'transmittance')); c.append(sub('Calibration'), ...R('autoShutter', 'lensShading'), rowEl('measureShading')); } },
+  { id: 'capture', ic: 'chart', label: 'Record', val: () => State.s.csv ? 'csv' : '', lit: () => State.s.csv,
+    build: c => c.append(sub('Video'), rowEl('recordAudio', { desc: false }), sub('Temperature log'), rowEl('csv'), rowEl('csvInterval', { desc: false })) },
+  { id: 'stream', ic: 'wifi', label: 'Stream', val: () => State.s.stream ? 'live' : 'off', dot: () => State.s.stream,
+    build: c => c.append(rowEl('stream'), rowEl('streamUrl'), rowEl('remote'), rowEl('streamFps', { desc: false })) },
+  { id: 'more', ic: 'more', label: 'More', val: () => '',
+    build: c => { c.append(h(`<div class="row"><span class="ic">${icon('cam')}</span><div class="txt"><div class="lbl">${State.s.camera}</div><div class="desc">${isTiny() ? 'Tiny1-C' : 'Xtherm V2'}</div></div></div>`)); c.append(...['diagnostics', 'agcLab', 'about'].map(k => rowEl(k, { icon: true }))); } },
+];
+let open = null;
+function show(id) {
+  open = open === id ? null : id;
+  fly.classList.toggle('open', !!open);
+  [...rail.children].forEach(b => b.classList.toggle('on', b.dataset.id === open));
+  if (!open) return;
+  const it = ITEMS.find(i => i.id === id);
+  fly.querySelector('.fh span').textContent = it.label === 'Orient' ? 'Orientation' : it.label;
+  fb.innerHTML = ''; it.build(fb);
+}
+fly.querySelector('[data-x]').onclick = () => show(open);
+function renderRail() {
+  rail.innerHTML = '';
+  ITEMS.forEach(it => {
+    const b = h(`<button data-id="${it.id}">${icon(it.ic)}<small></small>${it.dot ? '<i class="dot"></i>' : ''}</button>`);
+    b.onclick = () => show(it.id);
+    rail.append(bind(b, () => {
+      b.querySelector('small').textContent = it.val() || it.label;
+      b.classList.toggle('lit', !!(it.lit && it.lit()));
+      const d = b.querySelector('.dot'); if (d) d.style.display = it.dot() ? '' : 'none';
+    }));
+  });
+}
+// Tapping the image closes the flyout (the image stays visible beside it).
+V.canvas.addEventListener('click', () => open && show(open));
+State.on((s, k) => { if ((k === 'camera' || !k) && open) { const o = open; open = null; show(o); } });
+renderRail();
+document.body.append(toolbar({ settingsIcon: 'target', settingsLabel: 'Points', onSettings: () => toast('Long-press the image to add a point') }));
+</script>
+</body></html>

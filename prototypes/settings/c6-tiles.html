@@ -1,0 +1,145 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6 · Quick tiles</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .top { height: 40px; display: flex; align-items: center; justify-content: center; padding: 0 12px; flex: none; position: relative; touch-action: none; }
+  .top .pull { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12px; padding: 6px 14px; border-radius: 16px; background: #1a1a1d; }
+  .top .badges { position: absolute; right: 12px; }
+  .shade { position: absolute; left: 0; right: 0; top: 0; z-index: 60; background: #161618f5; backdrop-filter: blur(12px); border-radius: 0 0 22px 22px; box-shadow: 0 16px 40px #000c; transform: translateY(-105%); transition: transform .25s ease; padding: 34px 14px 10px; }
+  .shade.open { transform: none; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tile { aspect-ratio: 1 / .92; border-radius: 18px; background: #26262b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 4px; position: relative; }
+  .tile .tl { font-size: 11.5px; text-align: center; line-height: 1.15; }
+  .tile .tv { font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .tile.on { background: var(--gold); color: #111; }
+  .tile.on .tv { color: #3a2d10; }
+  .tile .x { position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; border-radius: 50%; background: #555; color: #fff; font-size: 14px; line-height: 20px; display: none; }
+  .editing .tile .x { display: block; }
+  .editing .tile { animation: wob .3s infinite alternate; }
+  @keyframes wob { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+  .qslider { display: flex; align-items: center; gap: 10px; margin: 12px 2px 4px; background: #26262b; border-radius: 18px; padding: 10px 14px; }
+  .qslider span { font-size: 12px; color: var(--dim); white-space: nowrap; min-width: 92px; }
+  .shadefoot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  .shadefoot .handle { width: 40px; height: 4px; border-radius: 2px; background: #555; margin: 0 auto; }
+  .avail { margin-top: 12px; display: none; }
+  .editing + .avail, .avail.show { display: block; }
+  .avail .tiles .tile { opacity: .6; }
+  .detail { position: absolute; left: 0; right: 0; bottom: 0; z-index: 90; background: var(--panel); border-radius: 18px 18px 0 0; padding: 8px 0 20px; transform: translateY(105%); transition: transform .2s; box-shadow: 0 -10px 30px #000a; }
+  .detail.open { transform: none; }
+  .task { margin: 10px 12px; border-radius: 14px; background: #18181b; overflow: hidden; }
+  .task .th { padding: 14px 16px 6px; display: flex; gap: 12px; align-items: flex-start; }
+  .task .th .ic { color: var(--gold); margin-top: 2px; }
+  .task .th b { font-size: 15px; }
+  .task .th p { margin: 3px 0 0; font-size: 12.5px; color: var(--dim); line-height: 1.35; }
+  .task .row { padding: 9px 16px; min-height: 44px; }
+  .hint { font-size: 11px; color: var(--faint); text-align: center; margin-top: 8px; }
+</style></head>
+<body>
+<script src="shared.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h(`<div class="top"><button class="pull">${icon('chevdown', 'sm')}Quick settings</button><span class="badges"></span></div>`);
+topbar.querySelector('.badges').append(badgesEl());
+document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+mountViewer(viewer);
+
+const cycle = (k, opts) => () => State.set(k, opts[(opts.indexOf(State.s[k]) + 1) % opts.length]);
+const TILES = {
+  autoShutter: { ic: 'shutter', label: 'Auto shutter', on: () => State.s.autoShutter, tap: () => State.set('autoShutter', !State.s.autoShutter) },
+  lensShading: { ic: 'lens', label: 'Lens shading', on: () => State.s.lensShading, tap: () => State.set('lensShading', !State.s.lensShading), detail: ['lensShading', 'measureShading'] },
+  fixedScale: { ic: 'bar', label: 'Fixed scale', on: () => State.s.fixedScale, val: () => State.s.fixedScale ? valueText('fixedRange') : 'auto', tap: () => State.set('fixedScale', !State.s.fixedScale), detail: ['fixedScale', 'fixedRange', 'minSpan'] },
+  palette: { ic: 'palette', label: 'Palette', val: () => State.s.palette, tap: cycle('palette', Object.keys(PALETTES)), detail: ['palette'] },
+  unit: { ic: 'thermo', label: 'Unit', val: () => State.s.unit, tap: cycle('unit', S.unit.options), detail: ['unit'] },
+  csv: { ic: 'chart', label: 'CSV log', on: () => State.s.csv, val: () => State.s.csv ? State.s.csvInterval + ' s' : '', tap: () => State.set('csv', !State.s.csv), detail: ['csv', 'csvInterval'] },
+  stream: { ic: 'wifi', label: 'Stream', on: () => State.s.stream, val: () => State.s.stream ? '2 viewers' : '', tap: () => State.set('stream', !State.s.stream), detail: ['stream', 'streamUrl', 'remote', 'streamFps'] },
+  remote: { ic: 'wifi', label: 'Remote control', on: () => State.s.remote, tap: () => State.s.stream ? State.set('remote', !State.s.remote) : toast('Start the stream first'), detail: ['remote'] },
+  recordAudio: { ic: 'mic', label: 'Sound', on: () => State.s.recordAudio, tap: () => State.set('recordAudio', !State.s.recordAudio) },
+  showClock: { ic: 'clock', label: 'Clock', on: () => State.s.showClock, tap: () => State.set('showClock', !State.s.showClock) },
+  showScale: { ic: 'bar', label: 'Colour bar', on: () => State.s.showScale, tap: () => State.set('showScale', !State.s.showScale) },
+  markers: { ic: 'markers', label: 'Markers', on: () => State.s.showMax || State.s.showMin || State.s.showCentre, tap: () => { const v = !(State.s.showMax || State.s.showMin || State.s.showCentre); State.set({ showMax: v, showMin: v, showCentre: v }); }, detail: ['showCentre', 'showMax', 'showMin', 'labelOutline'] },
+  mirror: { ic: 'mirror', label: 'Mirror', on: () => State.s.mirror, tap: () => State.set('mirror', !State.s.mirror) },
+  rotation: { ic: 'rotate', label: 'Rotate', val: () => State.s.rotation + '°', tap: cycle('rotation', [0, 90, 180, 270]) },
+  viewTurns: { ic: 'turn', label: 'Landscape', on: () => State.s.viewTurns % 180 !== 0, val: () => State.s.viewTurns + '°', tap: cycle('viewTurns', [0, 90, 180, 270]) },
+  emissivity: { ic: 'measure', label: 'Emissivity', tiny: true, val: () => State.s.emissivity.toFixed(2), tap: null, detail: ['emissivity', 'distance', 'reflectedTemp', 'airTemp', 'transmittance'] },
+};
+if (!State.s.tiles) State.s.tiles = ['autoShutter', 'fixedScale', 'palette', 'csv', 'stream', 'showClock', 'markers', 'viewTurns'];
+
+const shade = h(`<div class="shade"><div class="tiles mine"></div><div class="avail"><div style="font-size:12px;color:var(--dim);margin:6px 2px 8px">Tap to add</div><div class="tiles"></div></div>
+  <div class="qslider"><span></span><input type="range"></div>
+  <div class="shadefoot"><button class="btn" data-e>${icon('edit', 'sm')}</button><button class="btn" data-all>All settings ${icon('chev', 'sm')}</button></div>
+  <div class="hint">Tap a tile to switch · long-press for details</div><div class="shadefoot"><div class="handle"></div></div></div>`);
+document.body.append(shade);
+const mine = shade.querySelector('.mine'), avail = shade.querySelector('.avail');
+let editing = false;
+
+function tileEl(k, add) {
+  const t = TILES[k], el = h(`<button class="tile">${icon(t.ic)}<span class="tl">${t.label}</span><span class="tv"></span><span class="x">−</span></button>`);
+  let timer, long = false;
+  el.onpointerdown = () => { long = false; timer = setTimeout(() => { long = true; openDetail(k); }, 500); };
+  el.onpointerup = el.onpointerleave = () => clearTimeout(timer);
+  el.onclick = () => {
+    if (long) return;
+    if (add) { State.set('tiles', [...State.s.tiles, k]); return renderTiles(); }
+    if (editing) { State.set('tiles', State.s.tiles.filter(x => x !== k)); return renderTiles(); }
+    t.tap ? t.tap() : openDetail(k);
+  };
+  return bind(el, () => { el.classList.toggle('on', !add && !!(t.on && t.on())); el.querySelector('.tv').textContent = t.val ? t.val() : ''; });
+}
+function renderTiles() {
+  mine.innerHTML = ''; mine.classList.toggle('editing', editing); avail.classList.toggle('show', editing);
+  const ok = k => TILES[k] && (!TILES[k].tiny || isTiny());
+  State.s.tiles.filter(ok).forEach(k => mine.append(tileEl(k)));
+  const at = avail.querySelector('.tiles'); at.innerHTML = '';
+  Object.keys(TILES).filter(k => ok(k) && !State.s.tiles.includes(k)).forEach(k => at.append(tileEl(k, true)));
+}
+// The one slider in the shade: emissivity on a P2 Pro, the colour span otherwise.
+const qs = shade.querySelector('.qslider'), qsl = qs.querySelector('span'), qin = qs.querySelector('input');
+bind(qs, () => {
+  const k = isTiny() ? 'emissivity' : State.s.fixedScale ? 'fixedMax' : 'minSpan';
+  const d = S[k] || S.fixedRange;
+  qin.min = d.min; qin.max = d.max; qin.step = d.step; qin.value = State.s[k]; qin.dataset.k = k;
+  qsl.textContent = (k === 'fixedMax' ? 'Scale max ' + fmtT(State.s.fixedMax, 0) : k === 'minSpan' ? 'Min span ' + fmtSpan(State.s.minSpan) : 'ε ' + State.s.emissivity.toFixed(2));
+});
+qin.oninput = () => State.set(qin.dataset.k, +qin.value);
+shade.querySelector('[data-e]').onclick = () => { editing = !editing; renderTiles(); };
+shade.querySelector('[data-all]').onclick = () => { setShade(false); all.open(); };
+function setShade(o) { shade.classList.toggle('open', o); if (!o && editing) { editing = false; renderTiles(); } }
+topbar.querySelector('.pull').onclick = () => setShade(true);
+shade.querySelector('.handle').parentElement.onclick = () => setShade(false);
+// swipe down on the top bar opens, swipe up on the shade closes
+let y0; topbar.onpointerdown = e => y0 = e.clientY; topbar.onpointerup = e => { if (e.clientY - y0 > 20) setShade(true); };
+shade.onpointerdown = e => y0 = e.clientY; shade.onpointerup = e => { if (y0 - e.clientY > 40 && e.target.type !== 'range') setShade(false); };
+viewer.addEventListener('click', () => setShade(false));
+
+/* long-press detail sheet */
+const detail = h('<div class="detail"></div>'); document.body.append(detail);
+function openDetail(k) {
+  const t = TILES[k]; detail.innerHTML = `<div class="section" style="padding-top:8px">${t.label}</div>`;
+  (t.detail || [k]).forEach(s => detail.append(rowEl(s, { tag: false })));
+  const done = h('<div style="padding:10px 16px 0"><button class="btn primary" style="width:100%">Done</button></div>'); done.onclick = () => detail.classList.remove('open');
+  detail.append(done); detail.classList.add('open');
+}
+
+/* the full page, grouped by what you want to do */
+const TASKS = [
+  ['thermo', 'Get accurate readings', 'What the numbers mean and how close they are to the truth.', ['unit', 'emissivity', 'distance', 'reflectedTemp', 'airTemp', 'transmittance', 'autoShutter', 'lensShading', 'measureShading']],
+  ['palette', 'Make the picture readable', 'Colours, scale and what is drawn on top. Everything previews live.', ['palette', 'fixedScale', 'fixedRange', 'minSpan', 'showClock', 'showScale', 'showCentre', 'showMax', 'showMin', 'labelOutline', 'tnr', 'snr', 'dde']],
+  ['turn', 'Hold it differently', 'Mounted upside down, mirrored, or used in landscape.', ['rotation', 'mirror', 'viewTurns']],
+  ['chart', 'Record and log', 'Photos and videos go to the album thermaLab, logs to the share sheet.', ['recordAudio', 'csv', 'csvInterval']],
+  ['wifi', 'Watch on another screen', 'Live view and remote control in any browser in this Wi-Fi.', ['stream', 'streamUrl', 'remote', 'streamFps']],
+  ['bug', 'Something looks wrong', 'Stripes: run the shutter. Warm edges: measure lens shading. Still odd: export a report.', ['diagnostics', 'agcLab', 'about']],
+];
+const all = pageEl('Settings', body => {
+  TASKS.forEach(([ic, t, p, keys]) => {
+    const box = h(`<div class="task"><div class="th"><span class="ic">${icon(ic)}</span><div><b>${t}</b><p>${p}</p></div></div></div>`);
+    keys.forEach(k => box.append(rowEl(k, { desc: !['showClock', 'showScale', 'showCentre', 'showMax', 'showMin', 'distance', 'reflectedTemp', 'airTemp', 'transmittance', 'tnr', 'snr', 'dde', 'csvInterval', 'streamFps'].includes(k), tag: false })));
+    body.append(box);
+  });
+});
+State.on((s, k) => { if (k === 'camera' || !k) renderTiles(); });
+renderTiles();
+document.body.append(toolbar({ onSettings: () => all.open() }));
+</script>
+</body></html>
