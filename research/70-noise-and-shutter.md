@@ -102,7 +102,7 @@ The app's display AGC with the chosen settings (0.3 s grow, 0.9 s shrink, 0.3 °
 - The step after it is smaller than the deadband: on all still-scene clicks the bar did not move. It moved only where the scene itself changed (the flame coming into view, the pan).
 - The readouts (hottest, coldest, centre) shift by 0.1–0.2 °C, softened by the one-euro filter.
 
-So the app rides through the camera's own calibration better than the camera's picture does. What is missing: the app shows no "Shutter…" badge for Tiny1-C cameras as it does for Xtherm ones; repeated identical frames would detect the freeze. For the noise filters a click changes nothing important: the sigma filter works on each frame alone, the permanent pattern survives clicks, and the gated filter over time absorbs the small step.
+So the app rides through the camera's own calibration better than the camera's picture does. What is missing: the "Shutter…" badge shows only for clicks from the Shutter button, not for the camera's own; repeated identical frames would detect the freeze. For the noise filters a click changes nothing important: the sigma filter works on each frame alone, the permanent pattern survives clicks, and the gated filter over time absorbs the small step.
 
 ### Xtherm V2: the app's own correction
 

@@ -51,6 +51,10 @@ app.*.map.json
 **/.cxx/
 packages/*/build/
 
-# Display AGC recordings copied from the phone (large binary files)
-testing_data/
+# IDE preferences
 .vscode/
+
+## Scratch folders and large data files
+references/
+testing_data/
+
