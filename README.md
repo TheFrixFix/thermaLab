@@ -93,7 +93,7 @@ quickly; the app re-calibrates more often, so expect a few shutter clicks.
 | **PHOTO / VIDEO** | Chooses what the release button does. |
 | **Microphone** (right of VIDEO, video mode only) | Records sound with videos on or off. The first time you switch it on, Android asks for microphone access; the app never asks otherwise. During a recording a small microphone next to the time shows whether sound is being recorded. |
 | **Release button** | White: takes a photo (a short flash confirms it). Red dot: starts a video; a red square stops it, the elapsed time shows above. Photos and videos include all markers and go to the gallery album *thermaLab*. |
-| **Shutter** | Closes the shutter and re-calibrates the image. Use it if the picture gets streaky or after big temperature changes. Greyed out for cameras that calibrate on their own (P2 Pro). |
+| **Shutter** | Closes the shutter and re-calibrates the image. Use it if the picture gets streaky or after big temperature changes. |
 | **Settings** | Scale, shutter, temperature log, live stream and diagnostics. |
 | **Gear with pencil** (top right) | Edit mode, see below. |
 
