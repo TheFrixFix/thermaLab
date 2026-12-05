@@ -63,7 +63,7 @@ Feature branches never change the version; only the release commit on main does.
 To release, on an up-to-date main with `flutter analyze` and `flutter test` passing:
 
 1. Set the new version in `pubspec.yaml`, for example 1.2.0+3.
-2. Commit it alone as "Release 1.2.0", tag the commit v1.2.0 (lowercase v; the first two tags, V1.0.0 and V1.1.0, predate this rule and stay as they are), and push main and the tag.
+2. Commit it alone as "Release 1.2.0", tag the commit v1.2.0 (lowercase v; V1.0.0 and V1.1.0 are the upstream repository's releases, not this fork's), and push main and the tag.
 3. Build the signed APK (see Release signing above) and copy it to thermaLab-1.2.0.apk.
 4. Create the GitHub release from the tag with the APK attached: `gh release create v1.2.0 thermaLab-1.2.0.apk --generate-notes`. The generated notes list the merged pull requests; rewrite them into a few user-facing lines.
 
