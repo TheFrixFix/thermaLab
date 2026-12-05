@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -37,8 +38,11 @@ Future<void> exportDiagnostics(ProbeController c) async {
 
     final TemperatureTable? t = c.table;
     final FrameStats? s = c.stats;
+    final PackageInfo app = await PackageInfo.fromPlatform();
     final Map<String, Object?> report = <String, Object?>{
       'app': 'thermaLab diagnostics',
+      'appVersion': app.version,
+      'appBuild': app.buildNumber,
       'timestamp': DateTime.now().toIso8601String(),
       'device': c.device == null
           ? null

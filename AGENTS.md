@@ -12,6 +12,10 @@ While working: `flutter analyze` and `flutter test` (fast). Analyze must add no 
 
 `packages/flutter_ffi_uvc/` is a vendored USB plugin, mostly third-party C, kept out of search by `.ignore`. The app only uses it through `uvc_camera_api.dart`; read `FORK.md` before changing it. Never read `flutter_ffi_uvc_bindings_generated.dart` (generated).
 
+## Versioning
+
+Never change the version line in `pubspec.yaml` on a feature branch. When a change is about to be merged into main (writing the PR, or the user asks to merge), say whether it calls for a release and which number goes up, by the rules in `docs/development.md`, and suggest the next version including the build number. Read the current version from `pubspec.yaml` and the latest tag (git describe --tags --abbrev=0), and count the changes merged since that tag. Only suggest; the release itself is a separate step the user starts.
+
 ## Keep the docs current
 
 After finishing a feature or change, update the docs in the same commit:
