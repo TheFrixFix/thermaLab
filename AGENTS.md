@@ -12,6 +12,10 @@ While working: `flutter analyze` and `flutter test` (fast). Analyze must add no 
 
 `packages/flutter_ffi_uvc/` is a vendored USB plugin, mostly third-party C, kept out of search by `.ignore`. The app only uses it through `uvc_camera_api.dart`; read `FORK.md` before changing it. Never read `flutter_ffi_uvc_bindings_generated.dart` (generated).
 
+## Branches and merging
+
+Pull requests are squash-merged: each becomes one commit on main, titled with the PR title, so write the title as a summary of the whole change. Start every change on a new branch from an up-to-date main and never reuse a merged branch; GitHub deletes it after the merge. A PR stacked on another needs a rebase onto main once the lower one is merged (git rebase --onto origin/main OLD_BASE).
+
 ## Keep the docs current
 
 After finishing a feature or change, update the docs in the same commit:
