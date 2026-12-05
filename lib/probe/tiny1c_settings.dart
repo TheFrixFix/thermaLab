@@ -1,86 +1,94 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../t2s/tiny1c_commands.dart';
+import '../t2s/radiometry.dart';
 import 'camera_connection.dart';
 import 'probe_state.dart';
 
-/// Measurement parameters and image processing of Tiny1-C cameras. The
-/// camera forgets them when unplugged, so the values the user chose are
-/// kept in the preferences and sent on every connect; the values shown
-/// are read back from the camera.
+/// One value the temperatures are corrected for, with its default.
+enum MeasurementParam {
+  /// 0.01..1.
+  emissivity(0.95),
+
+  /// Metres.
+  distance(1),
+
+  /// °C.
+  reflectedTemp(20),
+
+  /// °C.
+  airTemp(20),
+
+  /// Relative, 0..1.
+  humidity(0.5);
+
+  const MeasurementParam(this.defaultValue);
+
+  final double defaultValue;
+}
+
+/// Measurement parameters of Tiny1-C cameras. The module streams apparent
+/// temperatures and ignores its own measurement parameters for them, so
+/// the app keeps the values in the preferences and corrects every frame
+/// itself, through a lookup table it hands to [CameraConnection].
 class Tiny1cSettings {
-  Tiny1cSettings({required this.state, required this.connection});
+  Tiny1cSettings({required this.state, required this.connection}) {
+    _updateTable();
+  }
 
   final ProbeState state;
   final CameraConnection connection;
 
-  /// Sent on connect unless the user chose another emissivity.
-  static const double defaultEmissivity = 0.95;
+  final Map<MeasurementParam, double> values = <MeasurementParam, double>{
+    for (final MeasurementParam p in MeasurementParam.values) p: p.defaultValue,
+  };
 
-  /// Values the user chose.
-  final Map<Tiny1cProp, double> _chosen = <Tiny1cProp, double>{};
-
-  /// Values as the camera reports them; empty when no Tiny1-C is connected.
-  final Map<Tiny1cProp, double> values = <Tiny1cProp, double>{};
-
-  static String _key(Tiny1cProp p) => 'tiny1c.${p.name}';
+  static String _key(MeasurementParam p) => 'tiny1cMeasurement.${p.name}';
 
   void loadPreferences(SharedPreferences prefs) {
-    for (final Tiny1cProp p in Tiny1cProp.values) {
-      final double? v = prefs.getDouble(_key(p));
-      if (v != null) _chosen[p] = v;
+    for (final MeasurementParam p in MeasurementParam.values) {
+      values[p] = prefs.getDouble(_key(p)) ?? p.defaultValue;
     }
-  }
-
-  /// After connecting: sends the chosen values, then reads all back.
-  Future<void> apply() async {
-    final Map<Tiny1cProp, double> send = <Tiny1cProp, double>{
-      Tiny1cProp.emissivity: defaultEmissivity,
-      ..._chosen,
-    };
-    for (final MapEntry<Tiny1cProp, double> e in send.entries) {
-      try {
-        await connection.tiny1c.write(e.key, e.value);
-      } catch (err) {
-        state.log('Tiny1-C: setting ${e.key.name} failed: $err');
-      }
-    }
-    values.clear();
-    for (final Tiny1cProp p in Tiny1cProp.values) {
-      try {
-        values[p] = await connection.tiny1c.read(p);
-      } catch (err) {
-        state.log('Tiny1-C: reading ${p.name} failed: $err');
-      }
-    }
-    state.log(
-      'Tiny1-C: ${values.entries.map((MapEntry<Tiny1cProp, double> e) => '${e.key.name} ${_format(e.value)}').join(', ')}',
-    );
-    state.notify();
+    _updateTable();
   }
 
   /// Sets one value; [commit] false while a slider is dragged, so only the
   /// shown value changes.
-  Future<void> set(Tiny1cProp p, double value, {bool commit = true}) async {
+  Future<void> set(
+    MeasurementParam p,
+    double value, {
+    bool commit = true,
+  }) async {
     values[p] = value;
-    state.notify();
-    if (!commit) return;
-    _chosen[p] = value;
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_key(p), value);
-    try {
-      await connection.tiny1c.write(p, value);
-      values[p] = await connection.tiny1c.read(p);
-      state.log('Tiny1-C: ${p.name} ${_format(values[p]!)}');
-    } catch (err) {
-      state.log('Tiny1-C: setting ${p.name} failed: $err');
+    if (commit) {
+      _updateTable();
+      state.log('Measurement: ${p.name} ${value.toStringAsFixed(2)}');
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_key(p), value);
     }
     state.notify();
   }
 
-  /// Forgets the camera's values (on disconnect).
-  void clear() => values.clear();
+  /// Back to the defaults.
+  Future<void> reset() async {
+    for (final MeasurementParam p in MeasurementParam.values) {
+      values[p] = p.defaultValue;
+    }
+    _updateTable();
+    state.log('Measurement: defaults');
+    state.notify();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    for (final MeasurementParam p in MeasurementParam.values) {
+      await prefs.remove(_key(p));
+    }
+  }
 
-  static String _format(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(3);
+  void _updateTable() {
+    connection.tiny1cCountTable = SceneParameters(
+      emissivity: values[MeasurementParam.emissivity]!,
+      reflectedC: values[MeasurementParam.reflectedTemp]!,
+      airC: values[MeasurementParam.airTemp]!,
+      humidity: values[MeasurementParam.humidity]!,
+      distance: values[MeasurementParam.distance]!,
+    ).tiny1cCountTable();
+  }
 }

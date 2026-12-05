@@ -66,6 +66,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `lib/t2s/` | Pure Dart, unit tested, no Flutter UI. |
 | `t2s_frame.dart` | Xtherm frame layout, metadata, `CameraFamily`, `SensorProfile` |
 | `temperature_model.dart` | Radiometric model, counts → °C lookup table |
+| `radiometry.dart` | `SceneParameters`: emissivity and atmosphere correction shared by both camera families; for Tiny1-C a lookup table from raw value to corrected count |
 | `temperature_unit.dart` | `TemperatureUnit`: °C, °F or K for display and export. The app computes, stores and streams °C and converts only where values are shown or written to CSV |
 | `camera_catalog.dart` | Known USB IDs, choice of protocol and video mode |
 | `t2s_commands.dart`, `tiny1c_commands.dart` | Command words of the two protocols |
@@ -79,7 +80,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `calibration_store.dart` | `CalibrationStore`: lens shading and one-point calibration per camera: measuring, loading, saving, resetting |
 | `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, colour scale, hottest/coldest markers. No Flutter or USB, unit tested |
 | `measure_point.dart` | `MeasurePoint` and `MeasurePoints`: the user's measurement points |
-| `tiny1c_settings.dart` | `Tiny1cSettings`: measurement parameters and image processing of Tiny1-C cameras, kept in the preferences and sent on every connect because the camera forgets them |
+| `tiny1c_settings.dart` | `Tiny1cSettings`: measurement parameters of Tiny1-C cameras (emissivity, surroundings, air), kept in the app because the module ignores its own for the temperature stream; rebuilds the correction table that `CameraConnection` applies while decoding |
 | `view_settings.dart` | `ViewSettings`: display settings (palette, scale, rotation, layout…) and their preferences, applied by name from the settings page and the web remote |
 | `snapshot_export.dart` | Diagnostics export: raw frame, shutter reference, JSON report and picture to the share sheet |
 | `probe_page.dart` | Diagnostics screen |
@@ -92,6 +93,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `viewer_page.dart` | Main screen, gestures, release button |
 | `edit_panel.dart` | Edit mode controls |
 | `settings_page.dart` | Settings screen |
+| `measurement_page.dart` | Tiny1-C measurement parameters with a reset, a sub-page of the settings screen |
 | `scene_builder.dart` | `buildScene()`: controller state → `SceneData` |
 | `overlay_calibration_page.dart` | Overlay calibration (hidden feature) |
 | `lib/capture/` | |
@@ -115,7 +117,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 - Statistics, colour scale, hottest/coldest markers: `frame_processor.dart`,
   with tests in `test/frame_processor_test.dart`.
 - Shutter correction or its timing: `shutter_control.dart`.
-- New Tiny1-C camera property: `Tiny1cProp` in `tiny1c_commands.dart`, a slider in `settings_page.dart`.
+- New Tiny1-C measurement parameter: `MeasurementParam` in `tiny1c_settings.dart`, its use in `radiometry.dart`, a slider in `measurement_page.dart`.
 - Lens shading or one-point calibration: `calibration_store.dart`. Its
   preference keys hold users' calibrations; do not rename them.
 - USB, stream choice, camera commands: `camera_connection.dart`; the order of

@@ -349,12 +349,15 @@ class T2sFrame {
 
   /// Decodes a Tiny1-C frame of `frameWidth x frameHeight` (two halves of
   /// equal height). The lower half holds little-endian temperatures in
-  /// 1/64 K: T(°C) = raw / 64 - 273.15.
+  /// 1/64 K: T(°C) = raw / 64 - 273.15. These are apparent temperatures
+  /// (emissivity 1); [countOfRaw] maps each raw value to the count of the
+  /// corrected temperature (see SceneParameters.tiny1cCountTable).
   static T2sFrame? decodeTiny1c(
     Uint8List payload,
     int frameWidth,
-    int frameHeight,
-  ) {
+    int frameHeight, {
+    Uint16List? countOfRaw,
+  }) {
     if (frameHeight.isOdd || frameHeight < 4) return null;
     final int wordCount = frameWidth * frameHeight;
     if (payload.lengthInBytes < wordCount * 2) return null;
@@ -368,7 +371,9 @@ class T2sFrame {
     final Uint16List counts = Uint16List(n);
     for (int i = 0; i < n; i++) {
       final int raw = bytes.getUint16(start + i * 2, Endian.little);
-      counts[i] = linearCountFor(raw / 64.0 - kZeroCelsius);
+      counts[i] = countOfRaw != null
+          ? countOfRaw[raw]
+          : linearCountFor(raw / 64.0 - kZeroCelsius);
     }
     return T2sFrame._(
       family: CameraFamily.tiny1c,

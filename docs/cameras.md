@@ -46,16 +46,13 @@ protocol families. Code: `lib/t2s/`.
 
   | Command | Parameter | Value |
   |---|---|---|
-  | long `0x8514` (measurement) | 0 distance | 1/128 m |
-  | | 1 reflected temperature, 2 air temperature | kelvin |
-  | | 3 emissivity, 4 atmospheric transmission | 1/128 |
-  | | 5 gain | 1 = high (normal range), 0 = low (high range) |
-  | long `0x8314` (image processing) | 0 noise reduction over time, 1 within a frame | level 0–3 |
-  | | 2 detail enhancement | level 0–4 |
+  | long `0x8514` (measurement) | 5 gain | 1 = high (normal range), 0 = low (high range) |
   | long `0x8214` (automatic shutter) | 0 | 0 = off, 1 = on |
   | short `0xc10d` | 0 | click the shutter (flat-field correction) |
 
-- The camera forgets these values when unplugged, so the app sends them on every connect.
+- The stream holds apparent temperatures, as if every object had emissivity 1. Long `0x8514` also takes the module's measurement parameters (0 distance in 1/128 m, 1 reflected and 2 air temperature in kelvin, 3 emissivity and 4 atmospheric transmission in 1/128), but they do not change the stream: on a hot object, emissivity 0.5 moved the reading by under 1 °C, and reading them back gave values other than those sent. They feed only the module's own spot measurements. InfiRay's SDK and the P2 Pro's own app correct in software (libirtemp), and so does this app (see Both).
+- Long `0x8314` sets the module's own image filters (noise reduction over time and within a frame, levels 0–3; detail enhancement, 0–4). They only change the ready-coloured picture, which the app does not show, so the app does not use them.
+- Right after connecting, the module can report not ready for a few seconds; the app retries.
 - With the automatic shutter on, the module clicks about once a minute; the stream then repeats its last frame for 0.5–0.7 s.
 
 ## Both
@@ -64,3 +61,4 @@ protocol families. Code: `lib/t2s/`.
   and subtracted relative to the image centre.
 - Inside the app, temperatures from Tiny1-C cameras are stored as counts on a
   linear scale (0.05 °C steps) so the same pipeline serves both families.
+- **Emissivity and atmosphere**: the radiation reaching the camera is the object's (emissivity × transmission), the surroundings' reflected by the object ((1 − emissivity) × transmission) and the air's (1 − transmission), each taken as proportional to T⁴; solving for the object gives its temperature. Transmission follows from distance, air temperature and humidity (formula from IR-Py-Thermal). Xtherm cameras store the values and send them with every frame; for Tiny1-C cameras the app keeps them.
