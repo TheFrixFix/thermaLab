@@ -82,7 +82,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `measure_point.dart` | `MeasurePoint` and `MeasurePoints`: the user's measurement points |
 | `measurement_settings.dart` | `MeasurementSettings`: emissivity, surroundings and air the temperatures are corrected for, for both families. Xtherm cameras keep the values and send them with every frame, so changes are written to the camera and saved; Tiny1-C modules ignore their own, so the app keeps them and rebuilds the correction table that `CameraConnection` applies while decoding |
 | `view_settings.dart` | `ViewSettings`: display settings (palette, scale, rotation, layout…) and their preferences, applied by name from the settings page and the web remote |
-| `snapshot_export.dart` | Diagnostics export: raw frame, shutter reference, JSON report and picture to the share sheet |
+| `snapshot_export.dart` | Diagnostics export: raw frame, shutter reference, JSON report (including the app version) and picture to the share sheet |
 | `probe_page.dart` | Diagnostics screen |
 | `lib/render/` | |
 | `scene_painter.dart` | `SceneData`, `SceneMarker`, `ScenePainter`: draws a frame with all overlays |

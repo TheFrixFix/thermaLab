@@ -45,6 +45,26 @@ keyPassword=...
 
 `flutter build apk --release` picks it up automatically.
 
+## Versioning and releases
+
+The version is set in one place, the version line of `pubspec.yaml`, as MAJOR.MINOR.PATCH+BUILD. Gradle takes Android's versionName and versionCode from it, and the app reads them from the installed package at runtime (Settings → About, diagnostics report), so nothing else needs editing.
+
+Which number goes up depends on what users notice:
+
+- PATCH (1.2.0 → 1.2.1): bug fixes only.
+- MINOR (1.2.1 → 1.3.0): new features or settings, new cameras, visible changes that keep everything working as before.
+- MAJOR (1.3.0 → 2.0.0): something users rely on breaks: settings or calibrations are reset, a camera or Android version is dropped, older browser clients can no longer use the web stream, or the CSV columns change incompatibly.
+- BUILD goes up by exactly 1 with every APK that is published, whatever else changes, and is never reused. Android refuses to install an APK whose versionCode is lower than the installed one, so a build number that goes backwards blocks updates.
+
+Feature branches never change the version; only the release commit on main does. That avoids merge conflicts and skipped numbers. A release does not have to follow every merge: several merged features can go out as one MINOR release.
+
+To release, on an up-to-date main with `flutter analyze` and `flutter test` passing:
+
+1. Set the new version in `pubspec.yaml`, for example 1.2.0+3.
+2. Commit it alone as "Release 1.2.0", tag the commit v1.2.0 (lowercase v; V1.0.0 and V1.1.0 are the upstream repository's releases, not this fork's), and push main and the tag.
+3. Build the signed APK (see Release signing above) and copy it to thermaLab-1.2.0.apk.
+4. Create the GitHub release from the tag with the APK attached: `gh release create v1.2.0 thermaLab-1.2.0.apk --generate-notes`. The generated notes list the merged pull requests; rewrite them into a few user-facing lines.
+
 ## Debugging on the phone
 
 The phone's USB port is taken by the camera, so use wireless debugging
