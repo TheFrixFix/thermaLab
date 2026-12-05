@@ -205,10 +205,11 @@ preview line shows the resulting name. The **?** button lists all placeholders:
   from the browser too.
 - **Shutter**: automatic shutter, lens shading correction, *Measure lens
   shading*
-- **Measurement** (P2 Pro, TC001): a page with emissivity, distance,
-  reflected and air temperature and humidity, which the temperatures are
-  corrected for, and a reset to the defaults (emissivity 0.95, 1 m, 20 °C,
-  50 %)
+- **Measurement**: a page with emissivity, distance, reflected and air
+  temperature and humidity, which the temperatures are corrected for, and a
+  reset to the defaults (emissivity 0.95, 1 m, 20 °C, 50 %). Xtherm cameras
+  save the values themselves (distance in whole metres); for P2 Pro and
+  TC001 the app keeps them.
 - **Video**: record sound (same switch as the microphone button on the main
   screen)
 - **Temperature log**: CSV logging and interval

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../probe/probe_controller.dart';
+import '../t2s/t2s_frame.dart' show CameraFamily;
 
-/// Measurement parameters of Tiny1-C cameras (P2 Pro, TC001), opened from
-/// the settings page. The app corrects the camera's temperatures for them.
+/// Emissivity, surroundings and air the temperatures are corrected for,
+/// for every camera; opened from the settings page.
 class MeasurementPage extends StatelessWidget {
   const MeasurementPage({super.key, required this.controller});
 
@@ -18,19 +19,24 @@ class MeasurementPage extends StatelessWidget {
         appBar: AppBar(title: const Text('Measurement')),
         body: ListView(
           children: <Widget>[
-            const ListTile(
+            ListTile(
               subtitle: Text(
-                'The camera\'s temperatures are corrected for these values. '
+                'Temperatures are corrected for these values'
+                '${c.family == CameraFamily.xtherm ? ', which are saved in the camera' : ''}. '
                 'Emissivity matters most for objects much warmer or colder '
                 'than their surroundings.',
               ),
             ),
-            for (final _Slider s in _sliders) _Tile(c, s),
-            ListTile(
-              title: const Text('Reset to defaults'),
-              leading: const Icon(Icons.restart_alt),
-              onTap: c.resetTiny1cValues,
-            ),
+            if (c.measurementValues.isEmpty)
+              const ListTile(title: Text('Waiting for the camera'))
+            else ...<Widget>[
+              for (final _Slider s in _sliders) _Tile(c, s),
+              ListTile(
+                title: const Text('Reset to defaults'),
+                leading: const Icon(Icons.restart_alt),
+                onTap: c.resetMeasurement,
+              ),
+            ],
           ],
         ),
       ),
@@ -118,8 +124,14 @@ class _Tile extends StatelessWidget {
         (double v) => '${v.toStringAsFixed(0)} ${c.temperatureUnit.symbol}';
     final double min = show(s.min).roundToDouble();
     final double max = show(s.max).roundToDouble();
-    final int divisions = temperature ? (max - min).round() : s.divisions;
-    final double v = show(c.tiny1cValues[s.prop]!);
+    // Xtherm cameras store the distance in whole metres.
+    final int divisions =
+        temperature ||
+            (s.prop == MeasurementParam.distance &&
+                c.family == CameraFamily.xtherm)
+        ? (max - min).round()
+        : s.divisions;
+    final double v = show(c.measurementValues[s.prop]!);
     return Column(
       children: <Widget>[
         ListTile(title: Text(s.label), trailing: Text(format(v))),
@@ -130,8 +142,8 @@ class _Tile extends StatelessWidget {
           divisions: divisions,
           label: format(v),
           onChanged: (double x) =>
-              c.setTiny1cValue(s.prop, store(x), commit: false),
-          onChangeEnd: (double x) => c.setTiny1cValue(s.prop, store(x)),
+              c.setMeasurementValue(s.prop, store(x), commit: false),
+          onChangeEnd: (double x) => c.setMeasurementValue(s.prop, store(x)),
         ),
       ],
     );

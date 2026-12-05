@@ -23,11 +23,11 @@ import 'measure_point.dart';
 import 'probe_state.dart';
 import 'shutter_control.dart';
 import 'snapshot_export.dart';
-import 'tiny1c_settings.dart';
+import 'measurement_settings.dart';
 import 'view_settings.dart';
 
 export 'camera_connection.dart' show kKnownV2UsbIds, usbId;
-export 'tiny1c_settings.dart' show MeasurementParam;
+export 'measurement_settings.dart' show MeasurementParam;
 export 'frame_processor.dart' show DisplaySource, FrameStats;
 export 'measure_point.dart' show MeasurePoint;
 export '../t2s/temperature_unit.dart' show TemperatureUnit;
@@ -90,8 +90,8 @@ class ProbeController extends ChangeNotifier {
     processor: _processor,
   );
 
-  /// Measurement parameters of Tiny1-C cameras.
-  late final Tiny1cSettings _tiny1c = Tiny1cSettings(
+  /// Emissivity, surroundings and air the temperatures are corrected for.
+  late final MeasurementSettings _measurement = MeasurementSettings(
     state: _state,
     connection: _connection,
   );
@@ -163,18 +163,19 @@ class ProbeController extends ChangeNotifier {
 
   void setRange(MeasurementRange range) => _connection.setRange(range);
 
-  /// Values the Tiny1-C temperatures are corrected for.
-  Map<MeasurementParam, double> get tiny1cValues => _tiny1c.values;
+  /// Values the temperatures are corrected for; empty until an Xtherm
+  /// camera has sent a frame.
+  Map<MeasurementParam, double> get measurementValues => _measurement.values;
 
-  /// Sets a Tiny1-C value; [commit] false while a slider is dragged.
-  Future<void> setTiny1cValue(
+  /// Sets a measurement value; [commit] false while a slider is dragged.
+  Future<void> setMeasurementValue(
     MeasurementParam p,
     double value, {
     bool commit = true,
-  }) => _tiny1c.set(p, value, commit: commit);
+  }) => _measurement.set(p, value, commit: commit);
 
-  /// Sets the Tiny1-C measurement parameters back to their defaults.
-  Future<void> resetTiny1cValues() => _tiny1c.reset();
+  /// Sets the measurement values back to their defaults.
+  Future<void> resetMeasurement() => _measurement.reset();
 
   /// Writes emissivity 0.95, 20 °C ambient/reflected, 1 m distance and
   /// commits them. Needed once on units that still report emissivity 0.02.
@@ -299,7 +300,7 @@ class ProbeController extends ChangeNotifier {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     _view.load(prefs);
     _shutter.loadPreferences(prefs);
-    _tiny1c.loadPreferences(prefs);
+    _measurement.loadPreferences(prefs);
     notifyListeners();
   }
 

@@ -96,7 +96,7 @@ class SettingsPage extends StatelessWidget {
                 leading: const Icon(Icons.restart_alt),
                 onTap: c.resetFlatField,
               ),
-            if (c.streaming && c.family == CameraFamily.tiny1c) ...<Widget>[
+            if (c.streaming) ...<Widget>[
               const _Section('Measurement'),
               ListTile(
                 title: const Text('Emissivity and surroundings'),
@@ -457,9 +457,12 @@ class _TemperatureSettings extends StatelessWidget {
 }
 
 /// Emissivity and distance the temperatures are corrected for.
-String _measurementSummary(ProbeController c) =>
-    'Emissivity ${c.tiny1cValues[MeasurementParam.emissivity]!.toStringAsFixed(2)}, '
-    'distance ${c.tiny1cValues[MeasurementParam.distance]!.toStringAsFixed(2)} m';
+String _measurementSummary(ProbeController c) {
+  final Map<MeasurementParam, double> v = c.measurementValues;
+  if (v.isEmpty) return 'Waiting for the camera';
+  return 'Emissivity ${v[MeasurementParam.emissivity]!.toStringAsFixed(2)}, '
+      'distance ${v[MeasurementParam.distance]!.toStringAsFixed(2)} m';
+}
 
 class _Section extends StatelessWidget {
   const _Section(this.title);

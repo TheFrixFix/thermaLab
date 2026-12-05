@@ -69,7 +69,7 @@ class CameraConnection {
   late final Tiny1cCommands tiny1c = Tiny1cCommands(camera.controlTransfer);
 
   /// Corrected temperature count for each raw Tiny1-C value; set by
-  /// Tiny1cSettings.
+  /// MeasurementSettings.
   Uint16List? tiny1cCountTable;
 
   void _log(String message) => state.log(message);
