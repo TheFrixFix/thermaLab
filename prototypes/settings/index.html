@@ -9,6 +9,7 @@
   h1 { font-size: 16px; margin: 0 0 4px; }
   .lead { font-size: 12.5px; color: #888; margin: 0 0 16px; line-height: 1.45; }
   .list button { display: flex; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: none; color: #bbb; border-radius: 8px; font: inherit; font-size: 14px; cursor: pointer; }
+  .list .grp { font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: #666; margin: 12px 10px 4px; }
   .list button kbd { font: 600 11px ui-monospace, monospace; color: #666; border: 1px solid #333; border-radius: 4px; padding: 1px 5px; height: fit-content; }
   .list button.on { background: #1d1a12; color: var(--gold); }
   .list button.on kbd { color: var(--gold); border-color: #5a4a20; }
@@ -44,7 +45,7 @@
 <body>
 <aside>
   <h1>Settings UI prototypes</h1>
-  <p class="lead">Eight takes on where settings live in thermaLab. Everything is fake but live: the picture reacts to display settings, and all concepts share one set of values, so you can switch and compare. Keys <b>0–7</b> or <b>← →</b> switch.</p>
+  <p class="lead">Round 2 refines the one-sheet idea; round 1 concepts are below. Everything is fake but live: the picture reacts to display settings, and all concepts share one set of values, so you can switch and compare. Keys <b>0–9</b> or <b>← →</b> switch.</p>
   <div class="list"></div>
   <div class="ctl">
     <button data-cam="T2S+">T2S+</button><button data-cam="P2 Pro">P2 Pro</button>
@@ -56,23 +57,28 @@
 <div class="mswitch"><button data-prev>‹</button><button data-menu></button><button data-next>›</button></div>
 <div class="mlist"></div>
 <script>
+const COMMON = 'New in all 1a–1e: <b>Move clock and colour bar</b> (Look tab) hides sheet and toolbar so the picture gets full size, with snapping and guides. <b>Image</b> rotation and <b>Display</b> orientation are separate: display orientation turns only clock, colour bar, labels and button icons, not the image. The streaming tab is now <b>Live</b>.';
 const C = [
-  { f: 'c0-current.html', t: 'Today', d: 'The app as it is: a gear-pencil button opens the chip panel for display settings above the picture; Settings opens a long list page with the rest.',
-    pro: ['Familiar', 'Display changes preview live'], con: ['Two places for picture settings (edit panel vs. scale in Settings)', 'Long page, grows with each camera feature', 'No status of current values on the main screen'] },
-  { f: 'c1-sheet.html', t: 'One sheet', d: '“Adjust” opens a bottom sheet with tabs (Look, Scale, Measure, Record, Share, More). The picture shrinks but stays visible above it. Drag the handle up for a taller sheet. Replaces both the edit panel and the settings page.',
-    pro: ['One place for everything, still live preview', 'Tabs scale with new features', 'Emissivity as material presets'], con: ['Picture gets small while adjusting', 'Tabs hide what is inside them'] },
-  { f: 'c2-strip.html', t: 'Pro strip', d: 'A row of value chips above the shutter shows what is set now (palette, scale, ε, CSV, LIVE…). Tap a chip for one big control: drag the dials sideways like a lens ring. ★ in “All” picks which chips appear. Combines related settings: LIVE = off / watch / control, CSV = off / interval.',
-    pro: ['Current state always visible', 'One-handed, fast for frequent changes', 'Customisable'], con: ['Abbreviations need learning', 'Dial is imprecise for exact values', 'Still needs a full list'] },
-  { f: 'c3-direct.html', t: 'Touch the thing', d: 'No settings screen for the picture. Tap the colour bar for palette and scale, a marker to hide it or change labels, the clock to hide it (drag to move), the image for orientation. Top pills (shutter, ε, unit, CSV, stream) are both status and settings. Hidden elements wait bottom left.',
-    pro: ['Zero navigation, very discoverable once known', 'Settings sit where their effect is', 'No edit mode needed'], con: ['Hidden at first (needs the hint)', 'Taps on the image conflict with points', 'Non-visual settings still need a home'] },
-  { f: 'c4-search.html', t: 'Search everything', d: 'A search field finds every setting and action by name or by everyday words (“metal”, “landscape”, “browser”), with the control right in the result. ★ pins a setting to the quick row under the search bar.',
-    pro: ['Scales to any number of settings', 'Users find things by their own words', 'Pinned row = personal quick settings'], con: ['Keyboard on a camera screen', 'Nothing to browse for new users', 'Needs good synonyms'] },
-  { f: 'c5-rail.html', t: 'Side rail', d: 'A vertical icon rail beside the picture, each icon shows its current value. Tapping opens a flyout over part of the image, like in desktop pro tools. Fits landscape especially well.',
-    pro: ['Values visible at a glance', 'Large image stays mostly visible', 'Works in portrait and landscape'], con: ['Takes 58 px of image width', 'Icons need learning', 'Flyouts cover the right side of the picture'] },
-  { f: 'c6-tiles.html', t: 'Quick tiles', d: 'Pull down from the top (or tap “Quick settings”) for Android-style tiles: tap toggles or cycles, long-press opens details, ✎ edits which tiles show. One slider for the most used number. “All settings” is grouped by task (“Get accurate readings”, “Make the picture readable”…) instead of by feature.',
-    pro: ['Familiar Android pattern', 'Customisable', 'Task-based full page explains why'], con: ['Cycling palettes/rotation by tapping is blind', 'Shade covers the picture', 'Two layers to learn'] },
-  { f: 'c7-scenarios.html', t: 'Scenarios', d: 'Pick what you are doing: find hot spots, measure a surface, compare pictures, log over time, show on a big screen. Each scenario sets a bundle of settings and shows only the two or three knobs that matter. Everything else is under Fine-tune.',
-    pro: ['Teaches the app: why each setting matters', 'Very few controls in view', 'Good defaults per task'], con: ['Scenarios overwrite settings people chose', 'Power users want direct access', 'Some tasks overlap'] },
+  { r: 2, f: 'c0-current.html', t: 'Today', d: 'The app as it is: a gear-pencil button opens the chip panel for display settings above the picture; Settings opens a long list page with the rest.',
+    pro: ['Familiar', 'Display changes preview live'], con: ['Two places for picture settings', 'Long page, grows with each camera feature', 'No current values on the main screen'] },
+  { r: 2, f: 'c1-sheet.html', t: 'Option 1 as before', d: 'Round 1 version, unchanged: “Adjust” opens a tabbed bottom sheet; the picture shrinks above it. “Turn display” still turns image and overlay together.',
+    pro: ['One place for everything', 'Live preview'], con: ['Picture small while arranging', 'Image and display orientation mixed'] },
+  { r: 2, f: 'c1a-tabs.html', t: '1a · Tabs, refined', d: 'Same structure as option 1, with the new details. Six equal-width tabs (no scrolling tab row), tap the picture to close the sheet, drag the handle for a taller sheet.',
+    pro: ['Closest to what you liked', 'Tabs always fully visible'], con: ['Picture still shrinks while adjusting', 'One tab at a time'] },
+  { r: 2, f: 'c1b-scroll.html', t: '1b · One scroll', d: 'No tabs: all sections in one long list. The chips on top jump to a section and light up for the section you are scrolled to.',
+    pro: ['Everything findable by scrolling', 'Chips still give quick jumps'], con: ['Long list in a half-height sheet', 'Easy to lose your place'] },
+  { r: 2, f: 'c1c-peek.html', t: '1c · Peek row', d: 'The sheet never fully closes: a row of current values (palette, scale, emissivity or shutter, CSV, Live) sits above the shutter. Tap a value to open its tab, tap again to close.',
+    pro: ['Current state always visible', 'One tap to the right tab'], con: ['Costs ~76 px of screen all the time', 'Which values belong in the row?'] },
+  { r: 2, f: 'c1d-side.html', t: '1d · Side tabs', d: 'When open, the sheet replaces the toolbar (a small release button and shutter stay in its header), so the picture loses less. Tabs run down the left side, all labels visible.',
+    pro: ['More room for the picture', 'All sections visible at once', 'Can still take a photo'], con: ['Narrower content column', 'Release button moves'] },
+  { r: 2, f: 'c1e-overlay.html', t: '1e · Floating sheet', d: 'The sheet floats over the lower screen and toolbar; the picture slides up but keeps its size. While a slider is dragged, the rest of the sheet turns transparent so you see the full effect.',
+    pro: ['Picture never shrinks', 'Peek-through while dragging'], con: ['Full-height sheet covers the picture', 'Toolbar hidden while open'] },
+  { r: 1, f: 'c2-strip.html', t: 'Pro strip', d: 'A row of value chips above the shutter; tap one for a single large control or dial.', pro: [], con: [] },
+  { r: 1, f: 'c3-direct.html', t: 'Touch the thing', d: 'Tap the colour bar, markers, clock or image to change them.', pro: [], con: [] },
+  { r: 1, f: 'c4-search.html', t: 'Search everything', d: 'Search all settings and actions; controls inline in the results.', pro: [], con: [] },
+  { r: 1, f: 'c5-rail.html', t: 'Side rail', d: 'Vertical icon rail beside the picture with flyouts.', pro: [], con: [] },
+  { r: 1, f: 'c6-tiles.html', t: 'Quick tiles', d: 'Android-style pull-down tiles; full settings grouped by task.', pro: [], con: [] },
+  { r: 1, f: 'c7-scenarios.html', t: 'Scenarios', d: 'Pick a task; it sets a bundle of settings and shows only its knobs.', pro: [], con: [] },
 ];
 const qs = new URLSearchParams(location.search);
 let i = Math.min(C.length - 1, +(qs.get('c') || localStorage.getItem('proto.idx') || 0));
@@ -81,7 +87,9 @@ const frame = mobile ? Object.assign(document.createElement('iframe'), { classNa
 if (mobile) document.body.prepend(frame);
 const list = document.querySelector('.list'), about = document.querySelector('.about'), mlist = document.querySelector('.mlist');
 C.forEach((c, n) => {
-  const b = document.createElement('button'); b.innerHTML = `<kbd>${n}</kbd>${c.t}`; b.onclick = () => go(n); list.append(b);
+  if (n === C.findIndex(x => x.r === 1)) list.append(Object.assign(document.createElement('div'), { className: 'grp', textContent: 'Round 1' }));
+  if (n === 0) list.append(Object.assign(document.createElement('div'), { className: 'grp', textContent: 'Round 2 · one sheet' }));
+  const b = document.createElement('button'); b.innerHTML = `${n < 10 ? `<kbd>${n}</kbd>` : '<kbd style="visibility:hidden">0</kbd>'}${c.t}`; b.onclick = () => go(n); list.append(b);
   const m = document.createElement('button'); m.innerHTML = `${n} · ${c.t}`; m.onclick = () => { go(n); mlist.classList.remove('open'); }; mlist.append(m);
 });
 const desc = document.createElement('p'); mlist.append(desc);
@@ -89,9 +97,9 @@ const mctl = document.querySelector('.ctl').cloneNode(true); mctl.querySelector(
 function go(n) {
   i = (n + C.length) % C.length; localStorage.setItem('proto.idx', i);
   const c = C[i]; frame.src = c.f;
-  [...list.children].forEach((b, k) => b.classList.toggle('on', k === i));
+  [...list.querySelectorAll('button')].forEach((b, k) => b.classList.toggle('on', k === i));
   [...mlist.querySelectorAll(':scope > button')].forEach((b, k) => b.classList.toggle('on', k === i));
-  about.innerHTML = `<h2>${i} · ${c.t}</h2><div>${c.d}</div><ul>${c.pro.map(p => `<li class="pro">${p}</li>`).join('')}${c.con.map(p => `<li class="con">${p}</li>`).join('')}</ul>`;
+  about.innerHTML = `<h2>${c.t}</h2><div>${c.d}</div>${c.r === 2 && i > 1 ? `<p style="color:#888;font-size:12px">${COMMON}</p>` : ''}<ul>${c.pro.map(p => `<li class="pro">${p}</li>`).join('')}${c.con.map(p => `<li class="con">${p}</li>`).join('')}</ul>`;
   desc.textContent = c.d;
   document.querySelector('[data-menu]').textContent = `${i} · ${c.t} ▾`;
 }

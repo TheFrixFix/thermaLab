@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1b · One scroll</title>
+<link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="sheet.css">
+<style>
+  .sheet { flex: none; height: 0; background: var(--panel); border-radius: 18px 18px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; transition: height .25s ease; overflow: hidden; }
+  .sheet.half { height: 46%; }
+  .sheet.full { height: 82%; }
+  .grab { height: 20px; display: flex; justify-content: center; align-items: center; flex: none; touch-action: none; }
+  .grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: #555; }
+  .jump { display: flex; gap: 6px; padding: 2px 12px 10px; overflow-x: auto; scrollbar-width: none; flex: none; border-bottom: 1px solid var(--line); }
+  .jump button { flex: none; padding: 6px 12px; border-radius: 16px; font-size: 13px; color: var(--dim); background: #26262a; }
+  .jump button.on { background: var(--gold); color: #111; font-weight: 600; }
+  .scrollbody { flex: 1; overflow-y: auto; padding-bottom: 40vh; scroll-behavior: smooth; }
+  .scrollbody h3 { margin: 0; padding: 18px 16px 2px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .scrollbody h3 svg { color: var(--gold); }
+  .scrollbody section + section { border-top: 1px solid #ffffff0d; margin-top: 10px; }
+  .toolbar.compact .modes { display: none; }
+</style></head>
+<body>
+<script src="shared.js"></script><script src="sheet.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top hide-arrange"></div>'); topbar.append(badgesEl()); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer, { split: true });
+uiRotation();
+
+const sheet = h(`<div class="sheet hide-arrange"><div class="grab"></div><div class="jump"></div><div class="scrollbody"></div></div>`);
+document.body.append(sheet);
+const jump = sheet.querySelector('.jump'), body = sheet.querySelector('.scrollbody');
+let snap = null;
+const arrange = makeArrange(V, { onEnd: () => setSnap('half') });
+function render() {
+  jump.innerHTML = ''; body.innerHTML = '';
+  TABS2.forEach(([id, label, ic]) => {
+    const b = h(`<button data-t="${id}">${label}</button>`);
+    b.onclick = () => body.scrollTop = body.querySelector(`[data-s=${id}]`).offsetTop - 4;
+    jump.append(b);
+    const sec = h(`<section data-s="${id}"><h3>${icon(ic, 'sm')}${label}</h3></section>`);
+    buildTab(id, sec, { V, arrange: arrange.start });
+    body.append(sec);
+  });
+  spy();
+}
+// The chip of the section at the top of the list lights up.
+function spy() {
+  let cur = TABS2[0][0];
+  body.querySelectorAll('section').forEach(s => { if (s.offsetTop - body.scrollTop <= 40) cur = s.dataset.s; });
+  [...jump.children].forEach(b => b.classList.toggle('on', b.dataset.t === cur));
+  const on = jump.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+body.addEventListener('scroll', spy);
+function setSnap(s) { snap = s; sheet.classList.remove('half', 'full'); if (s) sheet.classList.add(s); tb.classList.toggle('compact', !!s); }
+let y0 = null;
+const grab = sheet.querySelector('.grab');
+grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+grab.addEventListener('pointerup', e => {
+  const dy = e.clientY - y0; y0 = null;
+  if (Math.abs(dy) < 6) setSnap(snap === 'full' ? 'half' : 'full');
+  else if (dy < 0) setSnap('full'); else setSnap(snap === 'full' ? 'half' : null);
+});
+V.canvas.addEventListener('click', e => { if (!arrange.active() && snap && V.hit(e.clientX, e.clientY) === 'image') setSnap(null); });
+State.on((s, k) => { if (k === 'camera' || !k) render(); });
+const tb = toolbar({ settingsIcon: 'sliders', settingsLabel: 'Adjust', onSettings: () => setSnap(snap ? null : 'half') });
+tb.classList.add('hide-arrange');
+document.body.append(tb);
+render();
+</script>
+</body></html>

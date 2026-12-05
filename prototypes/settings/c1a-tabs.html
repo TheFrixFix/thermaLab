@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1a · Tabs, refined</title>
+<link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="sheet.css">
+<style>
+  .sheet { flex: none; height: 0; background: var(--panel); border-radius: 18px 18px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; transition: height .25s ease; overflow: hidden; }
+  .sheet.half { height: 46%; }
+  .sheet.full { height: 82%; }
+  .grab { height: 22px; display: flex; justify-content: center; align-items: center; flex: none; cursor: grab; touch-action: none; }
+  .grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: #555; }
+  .tabs { display: flex; padding: 0 4px; flex: none; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 6px 0 9px; font-size: 12.5px; color: var(--dim); display: flex; flex-direction: column; align-items: center; gap: 3px; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--gold); border-color: var(--gold); }
+  .tabs svg.i { width: 19px; height: 19px; }
+  .content { flex: 1; overflow-y: auto; padding-bottom: 20px; }
+  .toolbar.compact .modes { display: none; }
+</style></head>
+<body>
+<script src="shared.js"></script><script src="sheet.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top hide-arrange"></div>'); topbar.append(badgesEl()); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer, { split: true });
+uiRotation();
+
+const sheet = h(`<div class="sheet hide-arrange"><div class="grab"></div><div class="tabs"></div><div class="content"></div></div>`);
+document.body.append(sheet);
+const tabs = sheet.querySelector('.tabs'), content = sheet.querySelector('.content');
+let tab = 'look', snap = null;
+const arrange = makeArrange(V, { onEnd: () => setSnap('half') });
+TABS2.forEach(([id, label, ic]) => {
+  const b = h(`<button data-t="${id}">${icon(ic)}${label}</button>`);
+  b.onclick = () => { tab = id; render(); if (!snap) setSnap('half'); };
+  tabs.append(b);
+});
+function render() {
+  [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  content.innerHTML = ''; buildTab(tab, content, { V, arrange: arrange.start });
+}
+function setSnap(s) { snap = s; sheet.classList.remove('half', 'full'); if (s) sheet.classList.add(s); tb.classList.toggle('compact', !!s); }
+let y0 = null;
+const grab = sheet.querySelector('.grab');
+grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+grab.addEventListener('pointerup', e => {
+  const dy = e.clientY - y0; y0 = null;
+  if (Math.abs(dy) < 6) setSnap(snap === 'full' ? 'half' : 'full');
+  else if (dy < 0) setSnap('full'); else setSnap(snap === 'full' ? 'half' : null);
+});
+// Tapping the picture closes the sheet.
+V.canvas.addEventListener('click', e => { if (!arrange.active() && snap && V.hit(e.clientX, e.clientY) === 'image') setSnap(null); });
+State.on((s, k) => { if (k === 'camera' || !k) render(); });
+const tb = toolbar({ settingsIcon: 'sliders', settingsLabel: 'Adjust', onSettings: () => setSnap(snap ? null : 'half') });
+tb.classList.add('hide-arrange');
+document.body.append(tb);
+render();
+</script>
+</body></html>

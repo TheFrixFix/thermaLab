@@ -64,6 +64,7 @@ const SCHEMA = [
   { key: 'palette', label: 'Palette', type: 'enum', options: Object.keys(PALETTES), group: 'Display', task: 'look', icon: 'palette', visual: true, desc: 'Colours used for temperatures.' },
   { key: 'rotation', label: 'Rotate image', type: 'enum', options: [0, 90, 180, 270], fmt: v => v + '°', group: 'Display', task: 'look', icon: 'rotate', visual: true, desc: 'Turns the camera image in 90° steps.' },
   { key: 'mirror', label: 'Mirror', type: 'bool', group: 'Display', task: 'look', icon: 'mirror', visual: true, desc: 'Flips the image left to right.' },
+  { key: 'uiTurns', label: 'Display orientation', type: 'enum', options: [0, 90, 180, 270], fmt: v => v + '°', group: 'Display', task: 'look', icon: 'turn', visual: true, desc: 'Turns clock, colour bar, labels and buttons for holding the phone sideways. The image keeps its own rotation.' },
   { key: 'viewTurns', label: 'Turn display', type: 'enum', options: [0, 90, 180, 270], fmt: v => v + '°', group: 'Display', task: 'look', icon: 'turn', visual: true, desc: 'Turns image, colour bar and labels together for landscape use. Photos, videos and the browser follow.' },
   { key: 'showClock', label: 'Clock', type: 'bool', group: 'Display', task: 'look', icon: 'clock', visual: true, desc: 'Date and time in the picture.' },
   { key: 'showScale', label: 'Colour bar', type: 'bool', group: 'Display', task: 'look', icon: 'bar', visual: true, desc: 'Scale with min and max temperature.' },
@@ -118,7 +119,7 @@ const DEFAULTS = {
   recordAudio: false, csv: false, csvInterval: 1,
   stream: false, remote: false, streamFps: 15,
   camera: 'T2S+', // switch in harness: 'T2S+' (Xtherm) or 'P2 Pro' (Tiny1-C)
-  clockPos: [0.03, 0.04], scalePos: 'right',
+  clockPos: [0.03, 0.04], scalePos: null, uiTurns: 0,
   points: [],
 };
 const STORE_KEY = 'thermalab.proto.settings';
@@ -227,10 +228,18 @@ const shadeMap = new Float32Array(SW * SH);
 /**
  * Mounts the live thermal picture into `el` (a .viewer). Returns an object
  * with `hit(clientX, clientY)` naming the element under a touch (clock,
- * scale, centre, max, min, point:n, image) and `rects` of those elements in
- * client coordinates, for concepts that attach UI to them.
+ * scale, centre, max, min, point:n, image) and helpers for concepts that
+ * attach UI to them.
+ *
+ * Two orientation models:
+ * - default (today's app): `viewTurns` turns image and overlay together.
+ * - `opts.split`: `rotation` turns only the image, `uiTurns` (display
+ *   orientation) turns only the overlay: clock, colour bar and labels are
+ *   laid out in a frame turned by uiTurns, so they read upright when the
+ *   phone is held sideways, while the image keeps its own rotation.
  */
 function mountViewer(el, opts = {}) {
+  const split = !!opts.split;
   const canvas = document.createElement('canvas');
   el.appendChild(canvas);
   const ctx = canvas.getContext('2d');
@@ -239,24 +248,28 @@ function mountViewer(el, opts = {}) {
   const idata = ictx.createImageData(SW, SH);
   const field = new Float32Array(SW * SH);
   let L = lut(State.s.palette), lastPal = State.s.palette;
-  const api = { canvas, rects: {}, scale: [20, 60], stats: {}, highlight: null, onLayout: null };
-  let cw = 0, ch = 0, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const api = { canvas, rects: {}, uiRects: {}, scale: [20, 60], stats: {}, highlight: null, guides: null, locked: false };
+  let cw = 0, ch = 0;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const vt = () => split ? 0 : State.s.viewTurns;   // CSS turn of the whole canvas
+  const ut = () => split ? State.s.uiTurns : 0;     // overlay turn inside the canvas
 
   function fit() {
-    const s = State.s, odd = (s.rotation / 90) % 2 === 1, vodd = (s.viewTurns / 90) % 2 === 1;
+    const s = State.s, odd = (s.rotation / 90) % 2 === 1, vodd = (vt() / 90) % 2 === 1;
     const sceneW = odd ? SH : SW, sceneH = odd ? SW : SH;
     const boxW = el.clientWidth, boxH = el.clientHeight;
+    if (!boxW || !boxH) return;
     const dispW = vodd ? sceneH : sceneW, dispH = vodd ? sceneW : sceneH;
     const k = Math.min(boxW / dispW, boxH / dispH);
     cw = Math.round(sceneW * k); ch = Math.round(sceneH * k);
     canvas.width = cw * dpr; canvas.height = ch * dpr;
     canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
-    canvas.style.transform = `rotate(${s.viewTurns}deg)`;
+    canvas.style.transform = `rotate(${vt()}deg)`;
   }
   new ResizeObserver(fit).observe(el);
   State.on((s, k) => { if (k === 'rotation' || k === 'viewTurns' || !k) fit(); });
 
-  // sensor (x,y) -> canvas px, honouring rotation and mirror
+  // sensor (x,y) -> canvas px, honouring image rotation and mirror
   function toCanvas(x, y) {
     const s = State.s; let u = x / SW, v = y / SH;
     if (s.mirror) u = 1 - u;
@@ -272,15 +285,33 @@ function mountViewer(el, opts = {}) {
     if (s.mirror) u = 1 - u;
     return [u * SW, v * SH];
   }
-  // client coords -> canvas-local px (undoing the CSS viewTurns rotation)
+  // client coords -> canvas-local px (undoing the CSS turn)
   function local(cx, cy) {
     const r = canvas.getBoundingClientRect();
     const mx = cx - (r.left + r.width / 2), my = cy - (r.top + r.height / 2);
-    const a = -State.s.viewTurns * Math.PI / 180;
-    const x = mx * Math.cos(a) - my * Math.sin(a), y = mx * Math.sin(a) + my * Math.cos(a);
-    return [x + cw / 2, y + ch / 2];
+    const a = -vt() * Math.PI / 180;
+    return [mx * Math.cos(a) - my * Math.sin(a) + cw / 2, mx * Math.sin(a) + my * Math.cos(a) + ch / 2];
+  }
+  // The overlay frame: the canvas turned by uiTurns. fw x fh is its size.
+  const frame = () => { const o = (ut() / 90) % 2 === 1; return [o ? ch : cw, o ? cw : ch]; };
+  function toUi(px, py) {
+    const [fw, fh] = frame(), a = -ut() * Math.PI / 180, x = px - cw / 2, y = py - ch / 2;
+    return [x * Math.cos(a) - y * Math.sin(a) + fw / 2, x * Math.sin(a) + y * Math.cos(a) + fh / 2];
+  }
+  function fromUi(x, y) {
+    const [fw, fh] = frame(), a = ut() * Math.PI / 180; x -= fw / 2; y -= fh / 2;
+    return [x * Math.cos(a) - y * Math.sin(a) + cw / 2, x * Math.sin(a) + y * Math.cos(a) + ch / 2];
+  }
+  // rect in frame coords -> bounding rect in canvas coords
+  function uiRectToCanvas([x, y, w, h]) {
+    const pts = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(p => fromUi(...p));
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
   }
   api.local = local;
+  api.frame = frame;
+  /** Client coords -> overlay-frame coords, for dragging clock and bar. */
+  api.uiAt = (cx, cy) => toUi(...local(cx, cy));
   api.hit = (cx, cy) => {
     const [x, y] = local(cx, cy);
     if (x < 0 || y < 0 || x > cw || y > ch) return null;
@@ -292,25 +323,20 @@ function mountViewer(el, opts = {}) {
     }
     return 'image';
   };
-  /** Client-space rect of a named element, for anchoring popovers. */
+  /** Client-space centre of a named element, for anchoring popovers. */
   api.clientRect = name => {
     const q = api.rects[name]; if (!q) return null;
-    const r = canvas.getBoundingClientRect();
-    // approximate for rotated displays: use canvas centre mapping
-    const a = State.s.viewTurns * Math.PI / 180;
+    const r = canvas.getBoundingClientRect(), a = vt() * Math.PI / 180;
     const cx = q[0] + q[2] / 2 - cw / 2, cy = q[1] + q[3] / 2 - ch / 2;
-    const x = cx * Math.cos(a) - cy * Math.sin(a) + r.left + r.width / 2;
-    const y = cx * Math.sin(a) + cy * Math.cos(a) + r.top + r.height / 2;
-    return { x, y };
+    return { x: cx * Math.cos(a) - cy * Math.sin(a) + r.left + r.width / 2, y: cx * Math.sin(a) + cy * Math.cos(a) + r.top + r.height / 2 };
   };
   api.sensorAt = (cx, cy) => fromCanvas(...local(cx, cy));
-  api.tempAt = (sx, sy) => field[Math.min(SH - 1, Math.max(0, sy | 0)) * SW + Math.min(SW - 1, Math.max(0, sx | 0))];
 
   // long-press adds a measurement point
   if (opts.points !== false) {
     let timer = null;
     canvas.addEventListener('pointerdown', e => {
-      if (api.hit(e.clientX, e.clientY) !== 'image') return;
+      if (api.locked || api.hit(e.clientX, e.clientY) !== 'image') return;
       timer = setTimeout(() => {
         const [sx, sy] = api.sensorAt(e.clientX, e.clientY);
         const pts = State.s.points.slice(0, 7); pts.push([sx | 0, sy | 0]);
@@ -331,38 +357,51 @@ function mountViewer(el, opts = {}) {
     ctx.lineWidth = (s.labelOutline === 'Thick' ? 4.5 : 2.5) * dpr; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
     ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
   }
+  // Markers sit on the image; glyph and label are turned with the overlay.
   function marker(kind, sx, sy, t) {
-    let [x, y] = toCanvas(sx + .5, sy + .5); x *= dpr; y *= dpr;
+    const [px, py] = toCanvas(sx + .5, sy + .5);
+    const [ux] = toUi(px, py), [fw] = frame();
     const m = 7 * dpr;
+    ctx.save();
+    ctx.translate(px * dpr, py * dpr); ctx.rotate(ut() * Math.PI / 180);
     ctx.lineWidth = 2 * dpr; ctx.strokeStyle = '#000';
     if (kind === 'centre') {
-      ctx.beginPath(); ctx.moveTo(x - m, y); ctx.lineTo(x + m, y); ctx.moveTo(x, y - m); ctx.lineTo(x, y + m);
+      ctx.beginPath(); ctx.moveTo(-m, 0); ctx.lineTo(m, 0); ctx.moveTo(0, -m); ctx.lineTo(0, m);
       ctx.lineWidth = 4 * dpr; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr; ctx.stroke();
     } else if (kind === 'point') {
-      ctx.beginPath(); ctx.arc(x, y, 8 * dpr, 0, 7); ctx.fillStyle = '#ffd23a'; ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#000'; ctx.font = `700 ${10 * dpr}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t.n, x, y + .5);
+      ctx.beginPath(); ctx.arc(0, 0, 8 * dpr, 0, 7); ctx.fillStyle = '#ffd23a'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#000'; ctx.font = `700 ${10 * dpr}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t.n, 0, .5);
     } else {
       const up = kind === 'max';
       ctx.beginPath();
-      if (up) { ctx.moveTo(x, y - m); ctx.lineTo(x + m, y + m * .7); ctx.lineTo(x - m, y + m * .7); }
-      else { ctx.moveTo(x, y + m); ctx.lineTo(x + m, y - m * .7); ctx.lineTo(x - m, y - m * .7); }
+      if (up) { ctx.moveTo(0, -m); ctx.lineTo(m, m * .7); ctx.lineTo(-m, m * .7); }
+      else { ctx.moveTo(0, m); ctx.lineTo(m, -m * .7); ctx.lineTo(-m, -m * .7); }
       ctx.closePath(); ctx.fillStyle = up ? '#ff4a3d' : '#3d8bff'; ctx.fill(); ctx.stroke();
     }
     const txt = kind === 'point' ? `P${t.n} ${fmtT(t.v)}` : fmtT(t);
-    const right = x / dpr > cw - 90;
-    label(txt, x + (right ? -12 : 12) * dpr, y, kind === 'max' ? '#ffb0a8' : kind === 'min' ? '#a8ccff' : '#fff', right ? 'right' : 'left');
-    api.rects[kind === 'point' ? 'point:' + (t.n - 1) : kind] = [x / dpr - 9, y / dpr - 9, 18, 18];
+    const right = ux > fw - 90;
+    label(txt, (right ? -12 : 12) * dpr, 0, kind === 'max' ? '#ffb0a8' : kind === 'min' ? '#a8ccff' : '#fff', right ? 'right' : 'left');
+    ctx.restore();
+    api.rects[kind === 'point' ? 'point:' + (t.n - 1) : kind] = [px - 9, py - 9, 18, 18];
   }
 
-  let t0 = performance.now(), frame = 0, maxP = [0, 0], minP = [0, 0];
+  // Default and stored places of clock and colour bar, in frame fractions.
+  const BAR_W = 12;
+  api.barRect = () => {
+    const [fw, fh] = frame(), bh = Math.min(fh * .55, 200);
+    const p = State.s.scalePos || [(fw - BAR_W - 40) / fw, (fh - bh) / 2 / fh];
+    return [p[0] * fw, p[1] * fh, BAR_W, bh];
+  };
+  api.clockRect = () => { const [fw, fh] = frame(); return [State.s.clockPos[0] * fw, State.s.clockPos[1] * fh, 132, 16]; };
+
+  let t0 = performance.now(), frameNo = 0, maxP = [0, 0], minP = [0, 0];
   function draw() {
     const s = State.s;
-    if (!cw) { requestAnimationFrame(draw); return; }
+    if (!cw) { fit(); requestAnimationFrame(draw); return; }
     if (lastPal !== s.palette) { L = lut(s.palette); lastPal = s.palette; }
-    if (frame++ % 3 === 0) makeField((performance.now() - t0) / 1000, field);
+    if (frameNo++ % 3 === 0) makeField((performance.now() - t0) / 1000, field);
     let mn = 1e9, mx = -1e9, mni = 0, mxi = 0;
     for (let i = 0; i < field.length; i++) { const v = field[i]; if (v < mn) { mn = v; mni = i; } if (v > mx) { mx = v; mxi = i; } }
-    // hottest/coldest move smoothly like the app
     const tgtMax = [mxi % SW, (mxi / SW) | 0], tgtMin = [mni % SW, (mni / SW) | 0];
     maxP = maxP.map((v, i) => Math.abs(tgtMax[i] - v) > 40 ? tgtMax[i] : v + (tgtMax[i] - v) * .15);
     minP = minP.map((v, i) => Math.abs(tgtMin[i] - v) > 40 ? tgtMin[i] : v + (tgtMin[i] - v) * .15);
@@ -377,7 +416,6 @@ function mountViewer(el, opts = {}) {
     }
     ictx.putImageData(idata, 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = true;
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate(s.rotation * Math.PI / 180);
@@ -391,24 +429,43 @@ function mountViewer(el, opts = {}) {
     if (s.showMax) marker('max', maxP[0], maxP[1], mx);
     if (s.showMin) marker('min', minP[0], minP[1], mn);
     s.points.forEach((p, i) => marker('point', p[0], p[1], { n: i + 1, v: field[p[1] * SW + p[0]] }));
+
+    // overlay frame: clock, colour bar, guides
+    const [fw, fh] = frame();
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(ut() * Math.PI / 180); ctx.translate(-fw * dpr / 2, -fh * dpr / 2);
     if (s.showClock) {
       const now = new Date(), txt = now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 8);
-      const x = s.clockPos[0] * cw, y = s.clockPos[1] * ch + 8;
-      label(txt, x * dpr, y * dpr, '#fff');
-      api.rects.clock = [x, y - 8, 130, 16];
+      const r = api.clockRect();
+      label(txt, r[0] * dpr, (r[1] + 8) * dpr, '#fff');
+      api.uiRects.clock = r; api.rects.clock = uiRectToCanvas(r);
     }
     if (s.showScale) {
-      const bw = 12, bh = ch * .55, x = cw - bw - 40, y = (ch - bh) / 2;
+      const [x, y, bw, bh] = api.barRect();
       const g = ctx.createLinearGradient(0, (y + bh) * dpr, 0, y * dpr);
       PALETTES[s.palette].forEach(([t, c]) => g.addColorStop(t, c));
       ctx.fillStyle = g; ctx.fillRect(x * dpr, y * dpr, bw * dpr, bh * dpr);
       ctx.strokeStyle = '#000'; ctx.lineWidth = dpr; ctx.strokeRect(x * dpr, y * dpr, bw * dpr, bh * dpr);
-      label(fromC(hi).toFixed(1), (x + bw + 4) * dpr, y * dpr + 6 * dpr, '#fff');
-      label(fromC(lo).toFixed(1), (x + bw + 4) * dpr, (y + bh) * dpr - 6 * dpr, '#fff');
+      const leftSide = x > fw - 60; // labels go inside when the bar hugs the right edge
+      const lx = leftSide ? x - 4 : x + bw + 4, al = leftSide ? 'right' : 'left';
+      label(fromC(hi).toFixed(1), lx * dpr, (y + 6) * dpr, '#fff', al);
+      label(fromC(lo).toFixed(1), lx * dpr, (y + bh - 6) * dpr, '#fff', al);
       if (s.fixedScale) label('fixed', (x + bw / 2) * dpr, (y + bh + 14) * dpr, '#d4a84b', 'center');
-      api.rects.scale = [x - 4, y, bw + 44, bh];
+      const r = [x - 4, y, bw + 44, bh];
+      api.uiRects.scale = r; api.rects.scale = uiRectToCanvas(r);
     }
-    if (api.highlight && api.rects[api.highlight]) {
+    if (api.guides) {
+      ctx.strokeStyle = '#d4a84b'; ctx.lineWidth = dpr; ctx.setLineDash([5 * dpr, 4 * dpr]);
+      api.guides.forEach(([axis, v]) => { ctx.beginPath(); if (axis === 'x') { ctx.moveTo(v * dpr, 0); ctx.lineTo(v * dpr, fh * dpr); } else { ctx.moveTo(0, v * dpr); ctx.lineTo(fw * dpr, v * dpr); } ctx.stroke(); });
+      ctx.setLineDash([]);
+    }
+    [].concat(api.highlight || []).forEach(n => {
+      const q = api.uiRects[n]; if (!q || !State.s[n === 'clock' ? 'showClock' : 'showScale']) return;
+      ctx.strokeStyle = '#d4a84b'; ctx.lineWidth = 1.5 * dpr; ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.strokeRect((q[0] - 6) * dpr, (q[1] - 6) * dpr, (q[2] + 12) * dpr, (q[3] + 12) * dpr); ctx.setLineDash([]);
+    });
+    ctx.restore();
+    if (typeof api.highlight === 'string' && !api.uiRects[api.highlight] && api.rects[api.highlight]) {
       const q = api.rects[api.highlight];
       ctx.strokeStyle = '#d4a84b'; ctx.lineWidth = 2 * dpr; ctx.setLineDash([4 * dpr, 3 * dpr]);
       ctx.strokeRect((q[0] - 6) * dpr, (q[1] - 6) * dpr, (q[2] + 12) * dpr, (q[3] + 12) * dpr); ctx.setLineDash([]);

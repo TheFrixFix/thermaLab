@@ -1,0 +1,83 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1c · Peek row</title>
+<link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="sheet.css">
+<style>
+  .sheet { flex: none; background: var(--panel); border-radius: 18px 18px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; transition: height .25s ease; overflow: hidden; height: 76px; }
+  .sheet.half { height: 50%; }
+  .sheet.full { height: 84%; }
+  .grab { height: 16px; display: flex; justify-content: center; align-items: center; flex: none; touch-action: none; }
+  .grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: #555; }
+  .peek { display: flex; gap: 6px; padding: 2px 10px 10px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .peek button { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border-radius: 10px; background: #26262a; border: 1px solid transparent; min-width: 64px; }
+  .peek small { font-size: 10px; color: var(--faint); letter-spacing: .6px; text-transform: uppercase; }
+  .peek span { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .peek button.lit span { color: var(--gold); }
+  .peek button.on { border-color: var(--gold); }
+  .peek .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
+  .tabs { display: flex; padding: 0 4px; flex: none; border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 8px 0; font-size: 12.5px; color: var(--dim); border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--gold); border-color: var(--gold); }
+  .sheet:not(.half):not(.full) .tabs, .sheet:not(.half):not(.full) .content { display: none; }
+  .content { flex: 1; overflow-y: auto; padding-bottom: 20px; }
+  .toolbar.compact .modes { display: none; }
+</style></head>
+<body>
+<script src="shared.js"></script><script src="sheet.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top hide-arrange"></div>'); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer, { split: true });
+uiRotation();
+
+const sheet = h(`<div class="sheet hide-arrange"><div class="grab"></div><div class="peek"></div><div class="tabs"></div><div class="content"></div></div>`);
+document.body.append(sheet);
+const peek = sheet.querySelector('.peek'), tabs = sheet.querySelector('.tabs'), content = sheet.querySelector('.content');
+let tab = 'look', snap = null;
+const arrange = makeArrange(V, { onEnd: () => setSnap('half') });
+
+/* The peek row is status and entry at once: each chip opens its tab. */
+const PEEK = [
+  { tab: 'look', tag: 'Palette', val: () => `<i class="swatch" style="background:${gradientCss(State.s.palette)}"></i>${State.s.palette}` },
+  { tab: 'scale', tag: 'Scale', val: () => State.s.fixedScale ? valueText('fixedRange') : 'Auto · ' + fmtSpan(State.s.minSpan), lit: () => State.s.fixedScale },
+  { tab: 'measure', tag: () => isTiny() ? 'Emissivity' : 'Shutter', val: () => isTiny() ? State.s.emissivity.toFixed(2) : State.s.autoShutter ? 'Auto' : 'Manual', lit: () => isTiny() && State.s.emissivity !== .95 },
+  { tab: 'record', tag: 'CSV log', val: () => State.s.csv ? 'Every ' + State.s.csvInterval + ' s' : 'Off', lit: () => State.s.csv },
+  { tab: 'live', tag: 'Live', val: () => State.s.stream ? '<i class="live-dot"></i>2 watching' : 'Off', lit: () => State.s.stream },
+  { tab: 'more', tag: 'More', val: () => icon('more', 'sm') },
+];
+function renderPeek() {
+  peek.innerHTML = '';
+  PEEK.forEach(p => {
+    const b = h('<button><small></small><span></span></button>');
+    b.onclick = () => { if (snap && tab === p.tab) return setSnap(null); tab = p.tab; render(); if (!snap) setSnap('half'); };
+    peek.append(bind(b, () => {
+      b.querySelector('small').textContent = typeof p.tag === 'function' ? p.tag() : p.tag;
+      b.querySelector('span').innerHTML = p.val();
+      b.classList.toggle('lit', !!(p.lit && p.lit())); b.classList.toggle('on', !!snap && tab === p.tab);
+    }));
+  });
+}
+TABS2.forEach(([id, label]) => { const b = h(`<button data-t="${id}">${label}</button>`); b.onclick = () => { tab = id; render(); }; tabs.append(b); });
+function render() {
+  [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  content.innerHTML = ''; buildTab(tab, content, { V, arrange: arrange.start });
+  State.set({}); // refresh peek highlight
+}
+function setSnap(s) { snap = s; sheet.classList.remove('half', 'full'); if (s) sheet.classList.add(s); tb.classList.toggle('compact', !!s); State.set({}); }
+let y0 = null;
+const grab = sheet.querySelector('.grab');
+grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+grab.addEventListener('pointerup', e => {
+  const dy = e.clientY - y0; y0 = null;
+  if (Math.abs(dy) < 6) setSnap(snap ? null : 'half');
+  else if (dy < 0) setSnap(snap ? 'full' : 'half'); else setSnap(snap === 'full' ? 'half' : null);
+});
+V.canvas.addEventListener('click', e => { if (!arrange.active() && snap && V.hit(e.clientX, e.clientY) === 'image') setSnap(null); });
+State.on((s, k) => { if (k === 'camera' || !k) { renderPeek(); render(); } });
+const tb = toolbar({ settingsIcon: 'sliders', settingsLabel: 'Adjust', onSettings: () => setSnap(snap ? null : 'half') });
+tb.classList.add('hide-arrange');
+document.body.append(tb);
+renderPeek(); render();
+</script>
+</body></html>

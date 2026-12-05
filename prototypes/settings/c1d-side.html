@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1d · Side tabs</title>
+<link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="sheet.css">
+<style>
+  .sheet { flex: none; height: 0; background: var(--panel); border-radius: 18px 18px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; transition: height .25s ease; overflow: hidden; }
+  .sheet.open { height: 54%; }
+  .sheet.full { height: 80%; }
+  .shead { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; flex: none; border-bottom: 1px solid var(--line); }
+  .shead .grab { flex: 1; height: 24px; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .shead .grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: #555; }
+  .mini { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+  .mini::after { content: ""; width: 28px; height: 28px; border-radius: 50%; background: #fff; }
+  .iconbtn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--dim); flex: none; }
+  .cols { flex: 1; display: flex; min-height: 0; }
+  .vtabs { width: 74px; flex: none; border-right: 1px solid var(--line); overflow-y: auto; padding: 4px 0; }
+  .vtabs button { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 0; font-size: 11.5px; color: var(--dim); position: relative; }
+  .vtabs button.on { color: var(--gold); background: #d4a84b14; }
+  .vtabs button.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--gold); }
+  .content { flex: 1; overflow-y: auto; padding-bottom: 20px; min-width: 0; }
+  .content .palcards { grid-template-columns: 1fr 1fr; }
+  .content .orient { grid-template-columns: 1fr; }
+  body.sheet-open .toolbar { display: none; }
+</style></head>
+<body>
+<script src="shared.js"></script><script src="sheet.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top hide-arrange"></div>'); topbar.append(badgesEl()); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer, { split: true });
+uiRotation();
+
+// The sheet takes the toolbar's place: a small release button stays in its header.
+const sheet = h(`<div class="sheet hide-arrange"><div class="shead"><button class="iconbtn" data-sh>${icon('shutter')}</button><div class="grab"></div><button class="mini" data-rel></button><button class="iconbtn" data-x>${icon('chevdown')}</button></div>
+  <div class="cols"><div class="vtabs"></div><div class="content"></div></div></div>`);
+document.body.append(sheet);
+const vtabs = sheet.querySelector('.vtabs'), content = sheet.querySelector('.content');
+let tab = 'look', open = false;
+const arrange = makeArrange(V, { onEnd: () => setOpen(true) });
+TABS2.forEach(([id, label, ic]) => { const b = h(`<button data-t="${id}">${icon(ic)}${label}</button>`); b.onclick = () => { tab = id; render(); }; vtabs.append(b); });
+function render() {
+  [...vtabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  content.innerHTML = ''; buildTab(tab, content, { V, arrange: arrange.start });
+}
+function setOpen(o, full) {
+  open = o; sheet.classList.toggle('open', o && !full); sheet.classList.toggle('full', o && !!full);
+  document.body.classList.toggle('sheet-open', o);
+}
+sheet.querySelector('[data-x]').onclick = () => setOpen(false);
+sheet.querySelector('[data-sh]').onclick = () => toast('Shutter…');
+sheet.querySelector('[data-rel]').onclick = () => { flash(); toast('Photo saved'); };
+let y0 = null;
+const grab = sheet.querySelector('.grab');
+grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+grab.addEventListener('pointerup', e => {
+  const dy = e.clientY - y0; y0 = null; const full = sheet.classList.contains('full');
+  if (Math.abs(dy) < 6) setOpen(true, !full); else if (dy < 0) setOpen(true, true); else full ? setOpen(true) : setOpen(false);
+});
+V.canvas.addEventListener('click', e => { if (!arrange.active() && open && V.hit(e.clientX, e.clientY) === 'image') setOpen(false); });
+State.on((s, k) => { if (k === 'camera' || !k) render(); });
+const tb = toolbar({ settingsIcon: 'sliders', settingsLabel: 'Adjust', onSettings: () => setOpen(true) });
+tb.classList.add('hide-arrange');
+document.body.append(tb);
+render();
+</script>
+</body></html>
