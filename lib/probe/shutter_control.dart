@@ -353,6 +353,13 @@ class ShutterControl {
   Future<void> setAutoShutter(bool value) async {
     autoShutter = value;
     state.log('Auto shutter correction ${value ? 'on' : 'off'}');
+    if (connection.streaming && connection.family == CameraFamily.tiny1c) {
+      try {
+        await connection.setTiny1cAutoShutter(value);
+      } catch (e) {
+        state.log('Tiny1-C automatic shutter command failed: $e');
+      }
+    }
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool('autoShutter', value);
   }

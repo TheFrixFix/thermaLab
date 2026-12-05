@@ -22,7 +22,7 @@ control to any browser in your Wi-Fi.
 - **Real temperatures** from the camera's factory calibration; no manual
   calibration needed. Readings agree with the vendor app to within about 2 °C.
 - **Automatic shutter correction**, repeated on its own while the camera
-  warms up
+  warms up; can be switched off, e.g. for recordings without clicks
 - **Lens shading correction** against warmer edges and a cooler centre
 - **Photo and video** (H.264, optional microphone sound) into the gallery
   album *thermaLab*, including all markers
