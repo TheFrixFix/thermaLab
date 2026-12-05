@@ -39,17 +39,20 @@ protocol families. Code: `lib/t2s/`.
 
 - The camera offers a 256×384 YUY2 stream: the upper half is a ready-coloured
   picture, the lower half holds 16-bit temperatures, T(°C) = raw / 64 − 273.15.
-- Commands are vendor control transfers (request `0x45` out, `0x44` in, value `0x78`), then polling wIndex `0x200` until the module reports ready.
+- Commands are vendor control transfers (request `0x45` out, `0x44` in, value `0x78`), then polling wIndex `0x200` until the module reports ready. The app sends one command at a time.
   - Short command: 8 bytes to wIndex `0x1d00`: code (little-endian), one parameter byte, zeros.
   - Long command: 8 bytes to wIndex `0x9d00`: code (little-endian), parameter (big-endian 16 bit), value (big-endian 32 bit); then 8 bytes to wIndex `0x1d08`. Setting a property adds `0x4000` to the code.
+  - Reading a property: the same without `0x4000`, with the last byte to `0x1d08` set to 2; after the ready poll, read 2 bytes (big-endian) from wIndex `0x1d10`.
 
-  | Command | Meaning |
-  |---|---|
-  | long `0x8514`, parameter 3 | emissivity in 1/127 steps |
-  | long `0x8514`, parameter 5 | gain: 1 = high (normal range), 0 = low (high range) |
-  | short `0xc10d`, parameter 0 | click the shutter (flat-field correction) |
-  | long `0x8214`, parameter 0 | automatic shutter: 0 = off, 1 = on |
+  | Command | Parameter | Value |
+  |---|---|---|
+  | long `0x8514` (measurement) | 5 gain | 1 = high (normal range), 0 = low (high range) |
+  | long `0x8214` (automatic shutter) | 0 | 0 = off, 1 = on |
+  | short `0xc10d` | 0 | click the shutter (flat-field correction) |
 
+- The stream holds apparent temperatures, as if every object had emissivity 1. Long `0x8514` also takes the module's measurement parameters (0 distance in 1/128 m, 1 reflected and 2 air temperature in kelvin, 3 emissivity and 4 atmospheric transmission in 1/128), but they do not change the stream: on a hot object, emissivity 0.5 moved the reading by under 1 °C, and reading them back gave values other than those sent. They feed only the module's own spot measurements. InfiRay's SDK and the P2 Pro's own app correct in software (libirtemp), and so does this app (see Both).
+- Long `0x8314` sets the module's own image filters (noise reduction over time and within a frame, levels 0–3; detail enhancement, 0–4). They only change the ready-coloured picture, which the app does not show, so the app does not use them.
+- Right after connecting, the module can report not ready for a few seconds; the app retries.
 - With the automatic shutter on, the module clicks about once a minute; the stream then repeats its last frame for 0.5–0.7 s.
 
 ## Both
@@ -58,3 +61,4 @@ protocol families. Code: `lib/t2s/`.
   and subtracted relative to the image centre.
 - Inside the app, temperatures from Tiny1-C cameras are stored as counts on a
   linear scale (0.05 °C steps) so the same pipeline serves both families.
+- **Emissivity and atmosphere**: the radiation reaching the camera is the object's (emissivity × transmission), the surroundings' reflected by the object ((1 − emissivity) × transmission) and the air's (1 − transmission), each taken as proportional to T⁴; solving for the object gives its temperature. Transmission follows from distance, air temperature and humidity (formula from IR-Py-Thermal). Xtherm cameras store the values (distance in whole metres) and send them with every frame; the app writes changes with the parameter commands and saves them. For Tiny1-C cameras the app keeps them.

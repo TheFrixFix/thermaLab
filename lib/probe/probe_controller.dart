@@ -23,9 +23,11 @@ import 'measure_point.dart';
 import 'probe_state.dart';
 import 'shutter_control.dart';
 import 'snapshot_export.dart';
+import 'measurement_settings.dart';
 import 'view_settings.dart';
 
 export 'camera_connection.dart' show kKnownV2UsbIds, usbId;
+export 'measurement_settings.dart' show MeasurementParam;
 export 'frame_processor.dart' show DisplaySource, FrameStats;
 export 'measure_point.dart' show MeasurePoint;
 export '../t2s/temperature_unit.dart' show TemperatureUnit;
@@ -86,6 +88,12 @@ class ProbeController extends ChangeNotifier {
     connection: _connection,
     shutter: _shutter,
     processor: _processor,
+  );
+
+  /// Emissivity, surroundings and air the temperatures are corrected for.
+  late final MeasurementSettings _measurement = MeasurementSettings(
+    state: _state,
+    connection: _connection,
   );
 
   /// Display settings and their preferences.
@@ -154,6 +162,20 @@ class ProbeController extends ChangeNotifier {
   void triggerShutter() => _connection.triggerShutter();
 
   void setRange(MeasurementRange range) => _connection.setRange(range);
+
+  /// Values the temperatures are corrected for; empty until an Xtherm
+  /// camera has sent a frame.
+  Map<MeasurementParam, double> get measurementValues => _measurement.values;
+
+  /// Sets a measurement value; [commit] false while a slider is dragged.
+  Future<void> setMeasurementValue(
+    MeasurementParam p,
+    double value, {
+    bool commit = true,
+  }) => _measurement.set(p, value, commit: commit);
+
+  /// Sets the measurement values back to their defaults.
+  Future<void> resetMeasurement() => _measurement.reset();
 
   /// Writes emissivity 0.95, 20 °C ambient/reflected, 1 m distance and
   /// commits them. Needed once on units that still report emissivity 0.02.
@@ -278,6 +300,7 @@ class ProbeController extends ChangeNotifier {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     _view.load(prefs);
     _shutter.loadPreferences(prefs);
+    _measurement.loadPreferences(prefs);
     notifyListeners();
   }
 
@@ -364,7 +387,7 @@ class ProbeController extends ChangeNotifier {
       if (family == CameraFamily.xtherm) {
         sendCommand(T2sCommand.rawMode, 'raw mode');
       } else {
-        await _connection.setupTiny1c(autoShutter: autoShutter);
+        await _connection.setupTiny1cShutter(autoShutter: autoShutter);
       }
     } catch (e) {
       status = 'Connect failed';

@@ -8,6 +8,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'radiometry.dart';
 import 't2s_frame.dart';
 
 const int kTableSize = 16384;
@@ -139,7 +140,7 @@ class TemperatureTable {
     final double distance =
         (meta.distance >= 20 ? 20.0 : meta.distance.toDouble());
     final double air = meta.airTemp;
-    final double atm = _atmosphericTransmittance(meta.humidity, air, distance);
+    final double atm = atmosphericTransmittance(meta.humidity, air, distance);
     final double emissivity = meta.emissivity;
     final double numeratorSub =
         (1.0 - emissivity) *
@@ -176,30 +177,6 @@ class TemperatureTable {
       table[i] = m * t + b + settings.userOffset;
     }
     return TemperatureTable._(table, shutter, fpa, tableOffset);
-  }
-
-  // Water vapour coefficient from relative humidity and air temperature.
-  static double _waterVapour(double h, double tAtm) {
-    const double h1 = 1.5587;
-    const double h2 = 0.06939;
-    const double h3 = -2.7816e-4;
-    const double h4 = 6.8455e-7;
-    return h *
-        math.exp(
-          h1 + h2 * tAtm + h3 * tAtm * tAtm + h4 * tAtm * tAtm * tAtm,
-        );
-  }
-
-  static double _atmosphericTransmittance(double h, double tAtm, double d) {
-    const double kAtm = 1.9;
-    final double nsqd = -math.sqrt(d);
-    final double sqw = math.sqrt(_waterVapour(h, tAtm));
-    const double a1 = 0.006569;
-    const double a2 = 0.01262;
-    const double b1 = -0.002276;
-    const double b2 = -0.00667;
-    return kAtm * math.exp(nsqd * (a1 + b1 * sqw)) +
-        (1.0 - kAtm) * math.exp(nsqd * (a2 + b2 * sqw));
   }
 }
 

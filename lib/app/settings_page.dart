@@ -9,6 +9,7 @@ import '../overlay/overlay_engine.dart';
 import '../overlay/overlay_feature.dart';
 import '../overlay/visible_camera.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
+import 'measurement_page.dart';
 import 'overlay_calibration_page.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -95,6 +96,19 @@ class SettingsPage extends StatelessWidget {
                 leading: const Icon(Icons.restart_alt),
                 onTap: c.resetFlatField,
               ),
+            if (c.streaming) ...<Widget>[
+              const _Section('Measurement'),
+              ListTile(
+                title: const Text('Emissivity and surroundings'),
+                subtitle: Text(_measurementSummary(c)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => MeasurementPage(controller: c),
+                  ),
+                ),
+              ),
+            ],
             if (kCameraOverlayEnabled) ...<Widget>[
               const _Section('Camera overlay'),
               ListTile(
@@ -440,6 +454,14 @@ class _TemperatureSettings extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Emissivity and distance the temperatures are corrected for.
+String _measurementSummary(ProbeController c) {
+  final Map<MeasurementParam, double> v = c.measurementValues;
+  if (v.isEmpty) return 'Waiting for the camera';
+  return 'Emissivity ${v[MeasurementParam.emissivity]!.toStringAsFixed(2)}, '
+      'distance ${v[MeasurementParam.distance]!.toStringAsFixed(2)} m';
 }
 
 class _Section extends StatelessWidget {

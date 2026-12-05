@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
@@ -64,7 +65,12 @@ class CameraConnection {
   final Stopwatch _fpsWatch = Stopwatch();
   int _fpsFrames = 0;
 
-  late final Tiny1cCommands _tiny1c = Tiny1cCommands(camera.controlTransfer);
+  /// Vendor commands of Tiny1-C cameras.
+  late final Tiny1cCommands tiny1c = Tiny1cCommands(camera.controlTransfer);
+
+  /// Corrected temperature count for each raw Tiny1-C value; set by
+  /// MeasurementSettings.
+  Uint16List? tiny1cCountTable;
 
   void _log(String message) => state.log(message);
 
@@ -159,19 +165,27 @@ class CameraConnection {
     return true;
   }
 
-  Future<void> setupTiny1c({required bool autoShutter}) async {
-    try {
-      await _tiny1c.setEmissivity(0.95);
-      _log('Tiny1-C: emissivity 0.95');
-      await setTiny1cAutoShutter(autoShutter);
-    } catch (e) {
-      _log('Tiny1-C setup command failed: $e');
+  /// Sends the automatic shutter setting after connecting; the module goes
+  /// back to its default when unplugged. Right after connecting it can stay
+  /// busy for a few seconds, so the command is tried up to three times.
+  Future<void> setupTiny1cShutter({required bool autoShutter}) async {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        await setTiny1cAutoShutter(autoShutter);
+        return;
+      } catch (e) {
+        if (attempt == 3) {
+          _log('Tiny1-C automatic shutter command failed: $e');
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
   }
 
   /// Switches the module's own automatic shutter clicks.
   Future<void> setTiny1cAutoShutter(bool on) async {
-    await _tiny1c.setAutoShutter(on);
+    await tiny1c.setAutoShutter(on);
     _log('Tiny1-C: automatic shutter ${on ? 'on' : 'off'}');
   }
 
@@ -219,12 +233,12 @@ class CameraConnection {
 
   /// Clicks a Tiny1-C module's shutter; completes once the module reports
   /// ready again.
-  Future<void> triggerTiny1cShutter() => _tiny1c.triggerShutter();
+  Future<void> triggerTiny1cShutter() => tiny1c.triggerShutter();
 
   void setRange(MeasurementRange range) {
     if (family == CameraFamily.tiny1c) {
       // High gain = normal range, low gain = high temperature range.
-      _tiny1c
+      tiny1c
           .setHighGain(range == MeasurementRange.normal)
           .then((_) => _log('Tiny1-C: range ${range.name}'))
           .catchError((Object e) => _log('Tiny1-C range command failed: $e'));
@@ -292,7 +306,12 @@ class CameraConnection {
         'format ${raw.frameFormat}, ${raw.width}x${raw.height}, '
         '${raw.bytes.length} bytes, seq ${raw.sequence}';
     final T2sFrame? decoded = family == CameraFamily.tiny1c
-        ? T2sFrame.decodeTiny1c(raw.bytes, raw.width, raw.height)
+        ? T2sFrame.decodeTiny1c(
+            raw.bytes,
+            raw.width,
+            raw.height,
+            countOfRaw: tiny1cCountTable,
+          )
         : T2sFrame.decode(raw.bytes, raw.width, raw.height);
     if (decoded == null) {
       undecodableFrames++;

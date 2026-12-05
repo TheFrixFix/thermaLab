@@ -1,22 +1,23 @@
 // Vendor commands for InfiRay Tiny1-C modules (P2 Pro, Topdon TC001).
 //
-// Reverse-engineered by P2Pro-Viewer (https://github.com/LeoDJ/P2Pro-Viewer):
-// commands are vendor control transfers (request 0x45 out, 0x44 in, value
-// 0x78) addressed through wIndex; after each command the module is polled
-// until it reports ready. The shutter command is from InfiRay's SDK.
+// From P2Pro-Viewer (https://github.com/LeoDJ/P2Pro-Viewer) and InfiRay's
+// SDK: commands are vendor control transfers (request 0x45 out, 0x44 in,
+// value 0x78) addressed through wIndex; after each command the module is
+// polled until it reports ready.
 
 import 'dart:typed_data';
 
 /// Sends one USB control transfer; returns the data read for IN requests.
-typedef ControlTransfer = Uint8List Function({
-  required int requestType,
-  required int request,
-  required int value,
-  required int index,
-  Uint8List? data,
-  int length,
-  int timeoutMs,
-});
+typedef ControlTransfer =
+    Uint8List Function({
+      required int requestType,
+      required int request,
+      required int value,
+      required int index,
+      Uint8List? data,
+      int length,
+      int timeoutMs,
+    });
 
 abstract final class Tiny1cCmd {
   static const int set = 0x4000;
@@ -32,9 +33,6 @@ abstract final class Tiny1cCmd {
 
 /// Parameters of [Tiny1cCmd.propTpdParams].
 abstract final class Tiny1cTpd {
-  /// 1/127 steps, 0..127.
-  static const int emissivity = 3;
-
   /// 1 = high gain (normal range), 0 = low gain (high temperature range).
   static const int gainSelect = 5;
 }
@@ -43,6 +41,16 @@ class Tiny1cCommands {
   Tiny1cCommands(this.transfer);
 
   final ControlTransfer transfer;
+
+  /// Commands run one after another: each is several transfers plus
+  /// polling, and two interleaved would corrupt each other.
+  Future<void> _last = Future<void>.value();
+
+  Future<T> _serial<T>(Future<T> Function() op) {
+    final Future<T> result = _last.then((_) => op());
+    _last = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
 
   bool _ready() {
     final Uint8List r = transfer(
@@ -59,7 +67,9 @@ class Tiny1cCommands {
     return r[0] & 0x03 == 0;
   }
 
-  Future<void> _waitReady({Duration timeout = const Duration(seconds: 2)}) async {
+  Future<void> _waitReady({
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
     final Stopwatch sw = Stopwatch()..start();
     while (!_ready()) {
       if (sw.elapsed > timeout) throw StateError('camera not ready');
@@ -67,15 +77,12 @@ class Tiny1cCommands {
     }
   }
 
-  /// "Long command write": command code plus four parameters.
-  Future<void> longWrite(int cmd, int p1, int p2, [int p3 = 0, int p4 = 0]) async {
+  /// "Long command write": command code, parameter and value.
+  Future<void> longWrite(int cmd, int param, int value) => _serial(() async {
     final ByteData d1 = ByteData(8)
       ..setUint16(0, cmd, Endian.little)
-      ..setUint16(2, p1, Endian.big)
-      ..setUint32(4, p2, Endian.big);
-    final ByteData d2 = ByteData(8)
-      ..setUint32(0, p3, Endian.big)
-      ..setUint32(4, p4, Endian.big);
+      ..setUint16(2, param, Endian.big)
+      ..setUint32(4, value, Endian.big);
     transfer(
       requestType: 0x41,
       request: 0x45,
@@ -88,26 +95,27 @@ class Tiny1cCommands {
       request: 0x45,
       value: 0x78,
       index: 0x1d08,
-      data: d2.buffer.asUint8List(),
+      data: Uint8List(8),
     );
     await _waitReady();
-  }
+  });
 
   /// "Short command write": command code plus one parameter byte, padded to
   /// 8 bytes and written in a single transfer.
-  Future<void> shortWrite(int cmd, int param, {Duration? timeout}) async {
-    final ByteData d = ByteData(8)
-      ..setUint16(0, cmd, Endian.little)
-      ..setUint8(2, param);
-    transfer(
-      requestType: 0x41,
-      request: 0x45,
-      value: 0x78,
-      index: 0x1d00,
-      data: d.buffer.asUint8List(),
-    );
-    await _waitReady(timeout: timeout ?? const Duration(seconds: 2));
-  }
+  Future<void> shortWrite(int cmd, int param, {Duration? timeout}) =>
+      _serial(() async {
+        final ByteData d = ByteData(8)
+          ..setUint16(0, cmd, Endian.little)
+          ..setUint8(2, param);
+        transfer(
+          requestType: 0x41,
+          request: 0x45,
+          value: 0x78,
+          index: 0x1d00,
+          data: d.buffer.asUint8List(),
+        );
+        await _waitReady(timeout: timeout ?? const Duration(seconds: 2));
+      });
 
   /// Clicks the shutter: the module closes it, recalibrates and opens it
   /// again. The picture freezes for about half a second meanwhile.
@@ -123,11 +131,5 @@ class Tiny1cCommands {
     Tiny1cCmd.propTpdParams | Tiny1cCmd.set,
     Tiny1cTpd.gainSelect,
     high ? 1 : 0,
-  );
-
-  Future<void> setEmissivity(double e) => longWrite(
-    Tiny1cCmd.propTpdParams | Tiny1cCmd.set,
-    Tiny1cTpd.emissivity,
-    (e.clamp(0.01, 1.0) * 127).round(),
   );
 }
