@@ -269,7 +269,7 @@ class FrameProcessor {
       scaleLow = lo;
       scaleHigh = hi;
     }
-    _trackExtremes(counts, f.width, t, hotI, coldI);
+    _trackExtremes(counts, f.width, f.height, t, hotI, coldI);
 
     final double centerTemp = t.lookup(centerCount);
     spotTemps.clear();
@@ -345,16 +345,20 @@ class FrameProcessor {
   }
 
   /// Moves the hottest/coldest markers: a new extreme only takes over when
-  /// it beats the current spot by [markerHysteresis], and the drawn
-  /// position glides towards its target.
+  /// its 3x3 mean beats the current spot's by [markerHysteresis], and the
+  /// drawn position glides towards its target. Comparing 3x3 means, the
+  /// measure that picks the candidates, keeps single-pixel noise from
+  /// moving the markers.
   void _trackExtremes(
     Uint16List counts,
     int width,
+    int height,
     TemperatureTable t,
     int maxIndex,
     int minIndex,
   ) {
-    double tempAt((int, int) p) => t.lookup(counts[p.$2 * width + p.$1]);
+    double tempAt((int, int) p) =>
+        t.lookup(spotCount(counts, width, height, p));
     final (int, int) newHot = (maxIndex % width, maxIndex ~/ width);
     final (int, int) newCold = (minIndex % width, minIndex ~/ width);
     final (int, int)? hot = _hotTarget;
