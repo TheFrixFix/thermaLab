@@ -30,21 +30,21 @@ SceneData? buildScene(
       SceneMarker(
       x: cold.$1,
       y: cold.$2,
-      temperature: s.minTemp,
+      temperature: c.printedMin,
       kind: MarkerKind.coldest,
     ),
     if (layout.showHottest)
       SceneMarker(
       x: hot.$1,
       y: hot.$2,
-      temperature: s.maxTemp,
+      temperature: c.printedMax,
       kind: MarkerKind.hottest,
     ),
     if (layout.showCentre)
       SceneMarker(
       x: (f.width ~/ 2).toDouble(),
       y: (f.height ~/ 2).toDouble(),
-      temperature: s.centerTemp,
+      temperature: c.printedCentre,
       kind: MarkerKind.centre,
     ),
   ];
@@ -56,21 +56,22 @@ SceneData? buildScene(
       SceneMarker(
         x: p.x.toDouble(),
         y: p.y.toDouble(),
-        temperature: c.temperatureAt(p.x, p.y),
+        temperature: c.pointTemperature(p),
         kind: MarkerKind.user,
         label: '${i + 1}',
       ),
     );
   }
 
+  final (double scaleLow, double scaleHigh) = c.printedScale;
   return SceneData(
     image: image,
     sensorWidth: f.width,
     sensorHeight: f.height,
     quarterTurns: c.quarterTurns,
     palette: c.palette,
-    scaleLow: c.scaleLow,
-    scaleHigh: c.scaleHigh,
+    scaleLow: scaleLow,
+    scaleHigh: scaleHigh,
     temperatureUnit: c.temperatureUnit,
     markers: markers,
     timestamp: DateTime.now(),

@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../capture/capture_service.dart';
+import '../probe/display_agc.dart' show ScaleSpeed;
 import '../probe/probe_controller.dart';
 import '../probe/probe_page.dart';
 import '../overlay/overlay_engine.dart';
@@ -306,6 +307,65 @@ class SettingsPage extends StatelessWidget {
               ),
             ],
             const _Section('Advanced'),
+            ListTile(
+              enabled: !c.fixedScale,
+              title: const Text('Colour scale speed'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text(
+                    'How quickly the colours adjust when something hotter '
+                    'or colder comes into view or leaves it.',
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<ScaleSpeed>(
+                    showSelectedIcon: false,
+                    segments: const <ButtonSegment<ScaleSpeed>>[
+                      ButtonSegment<ScaleSpeed>(
+                        value: ScaleSpeed.calm,
+                        label: Text('Calm'),
+                      ),
+                      ButtonSegment<ScaleSpeed>(
+                        value: ScaleSpeed.normal,
+                        label: Text('Normal'),
+                      ),
+                      ButtonSegment<ScaleSpeed>(
+                        value: ScaleSpeed.fast,
+                        label: Text('Fast'),
+                      ),
+                    ],
+                    selected: <ScaleSpeed>{c.scaleSpeed},
+                    onSelectionChanged: c.fixedScale
+                        ? null
+                        : (Set<ScaleSpeed> v) => c.setScaleSpeed(v.first),
+                  ),
+                ],
+              ),
+            ),
+            ListTile(
+              title: const Text('Text update rate'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text(
+                    'How many times per second the temperatures on the '
+                    'image and the colour bar\'s numbers update.',
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<double>(
+                    showSelectedIcon: false,
+                    segments: const <ButtonSegment<double>>[
+                      ButtonSegment<double>(value: 1, label: Text('1 / s')),
+                      ButtonSegment<double>(value: 2, label: Text('2 / s')),
+                      ButtonSegment<double>(value: 5, label: Text('5 / s')),
+                    ],
+                    selected: <double>{c.numberRate},
+                    onSelectionChanged: (Set<double> v) =>
+                        c.setNumberRate(v.first),
+                  ),
+                ],
+              ),
+            ),
             ListTile(
               title: const Text('Diagnostics'),
               subtitle: const Text(

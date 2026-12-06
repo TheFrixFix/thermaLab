@@ -70,8 +70,9 @@ void main() {
       expect(s.stdDev, closeTo(36.9493, 1e-4));
       // 3x3 around (8, 4) averages to the middle pixel.
       expect(s.centerCount, 1272);
-      expect(s.minTemp, closeTo(20.0, 1e-4));
-      expect(s.maxTemp, closeTo(26.35, 1e-4));
+      // Hottest and coldest 3x3 mean, clamped at the corners.
+      expect(s.minTemp, closeTo(20.25, 1e-4));
+      expect(s.maxTemp, closeTo(26.05, 1e-4));
       expect(s.centerTemp, closeTo(23.6, 1e-4));
       // Linear table: the other shutter source changes nothing.
       expect(s.centerTempAlt, s.centerTemp);
@@ -121,11 +122,11 @@ void main() {
     test('robust range widened to the minimum span', () {
       final FrameProcessor p = FrameProcessor();
       final ({Uint16List shown, bool byTemperature}) r = run(p, ramp());
-      // 0.5 % / 99.5 % percentiles: counts 1201 and 1327, 20.05..26.35 °C,
-      // span 6.3 widened to 10 around the middle.
+      // 3x3 extremes 20.25..26.05 °C plus 0.3 °C headroom: span 6.4,
+      // widened to 10 with 10 % of the spare 3.6 °C below.
       expect(r.byTemperature, isTrue);
-      expect(p.scaleLow, closeTo(18.2, 1e-4));
-      expect(p.scaleHigh, closeTo(28.2, 1e-4));
+      expect(p.scaleLow, closeTo(19.59, 1e-4));
+      expect(p.scaleHigh, closeTo(29.59, 1e-4));
       expect(p.stats!.scaleLow, p.scaleLow);
       expect(p.stats!.scaleHigh, p.scaleHigh);
     });
@@ -138,7 +139,7 @@ void main() {
         fixedMax: 40,
         minSpan: 2,
       ));
-      expect(p.scaleLow, closeTo(20.05, 1e-4));
+      expect(p.scaleLow, closeTo(19.95, 1e-4));
       expect(p.scaleHigh, closeTo(26.35, 1e-4));
     });
 
@@ -157,7 +158,7 @@ void main() {
         fixedMax: 30,
         minSpan: 10,
       ));
-      expect(p.scaleLow, closeTo(18.2, 1e-4));
+      expect(p.scaleLow, closeTo(19.59, 1e-4));
     });
 
     test('count display reports the scale in counts', () {
@@ -172,7 +173,7 @@ void main() {
       expect(p.stats!.scaleLow, 1201.0);
       expect(p.stats!.scaleHigh, 1327.0);
       // The °C scale is still computed.
-      expect(p.scaleLow, closeTo(18.2, 1e-4));
+      expect(p.scaleLow, closeTo(19.59, 1e-4));
     });
 
     test('raw display shows the uncorrected counts', () {
