@@ -247,7 +247,9 @@ class FrameProcessor {
     final bool showTemp =
         displaySource == DisplaySource.temperature &&
         !t.lookup(centerCount).isNaN;
-    if (scale.fixedScale && scale.fixedMax > scale.fixedMin) {
+    final bool fixedScale =
+        scale.fixedScale && scale.fixedMax > scale.fixedMin;
+    if (fixedScale) {
       scaleLow = scale.fixedMin;
       scaleHigh = scale.fixedMax;
       displayAgc.reset();
@@ -279,7 +281,7 @@ class FrameProcessor {
     spots.forEach((int id, (int, int) at) {
       spotTemps[id] = t.lookup(spotCount(counts, f.width, f.height, at));
     });
-    _print(agc, centerTemp, fixedScale: scale.fixedScale);
+    _print(agc, centerTemp, fixedScale: fixedScale);
 
     stats = FrameStats(
       minCount: minC,
@@ -310,7 +312,9 @@ class FrameProcessor {
   }
 
   /// Feeds this frame's readouts and scale ends to [_printed]. A fixed
-  /// scale is the user's own and shows at once.
+  /// scale is the user's own and shows at once; it keeps no printed
+  /// entry, so the automatic scale after it also shows at once instead of
+  /// holding the fixed ends until its next change.
   void _print(AgcParams agc, double centerTemp, {required bool fixedScale}) {
     final double rate = agc.readoutRate;
     printedMin = _printed.update(#coldest, rawMinTemp, rate);
@@ -324,21 +328,27 @@ class FrameProcessor {
       printedSpots[id] = _printed.update(key, v, rate);
     });
     _printed.retain(
-      (Object k) => k is! (Symbol, int, (int, int)?) || spotKeys.contains(k),
+      (Object k) =>
+          (k is! (Symbol, int, (int, int)?) || spotKeys.contains(k)) &&
+          !(fixedScale && (k == #scaleLow || k == #scaleHigh)),
     );
-    final double scaleRate = fixedScale ? 0 : agc.scaleRate;
+    if (fixedScale) {
+      printedScaleLow = scaleLow;
+      printedScaleHigh = scaleHigh;
+      return;
+    }
     final double maxError = (scaleHigh - scaleLow) * agc.scaleCatchUp;
     printedScaleLow = _printed.update(
       #scaleLow,
       scaleLow,
-      scaleRate,
+      agc.scaleRate,
       average: false,
       maxError: maxError,
     );
     printedScaleHigh = _printed.update(
       #scaleHigh,
       scaleHigh,
-      scaleRate,
+      agc.scaleRate,
       average: false,
       maxError: maxError,
     );
