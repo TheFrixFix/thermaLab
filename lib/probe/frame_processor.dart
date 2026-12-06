@@ -31,6 +31,8 @@ class FrameStats {
     required this.scaleHigh,
   });
 
+  /// Coldest and hottest 3x3 mean, the counts behind [minTemp] and
+  /// [maxTemp].
   final int minCount;
   final int maxCount;
   final double meanCount;
@@ -228,8 +230,6 @@ class FrameProcessor {
           );
 
     final int n = f.width * f.height;
-    int minC = 1 << 30;
-    int maxC = -1;
     double sum = 0;
     double sumSq = 0;
     final Uint32List histogram = Uint32List(kTableSize);
@@ -238,8 +238,6 @@ class FrameProcessor {
       histogram[v]++;
       sum += v;
       sumSq += v.toDouble() * v;
-      if (v < minC) minC = v;
-      if (v > maxC) maxC = v;
     }
     final double mean = sum / n;
     final double std = math.sqrt(math.max(0, sumSq / n - mean * mean));
@@ -302,8 +300,8 @@ class FrameProcessor {
     _print(agc, centerTemp, fixedScale: fixedScale);
 
     stats = FrameStats(
-      minCount: minC,
-      maxCount: maxC,
+      minCount: b.minCount,
+      maxCount: b.maxCount,
       meanCount: mean,
       stdDev: std,
       centerCount: centerCount,

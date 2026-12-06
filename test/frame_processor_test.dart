@@ -66,8 +66,6 @@ void main() {
       final FrameProcessor p = FrameProcessor();
       run(p, ramp());
       final FrameStats s = p.stats!;
-      expect(s.minCount, 1200);
-      expect(s.maxCount, 1327);
       expect(s.meanCount, 1263.5);
       // Uniform 0..127: sqrt((128^2 - 1) / 12).
       expect(s.stdDev, closeTo(36.9493, 1e-4));
@@ -76,6 +74,9 @@ void main() {
       // Hottest and coldest 3x3 mean, clamped at the corners.
       expect(s.minTemp, closeTo(20.25, 1e-4));
       expect(s.maxTemp, closeTo(26.05, 1e-4));
+      // The counts are the same 3x3 means as the temperatures.
+      expect(s.minCount, 1205);
+      expect(s.maxCount, 1321);
       expect(s.centerTemp, closeTo(23.6, 1e-4));
       // Linear table: the other shutter source changes nothing.
       expect(s.centerTempAlt, s.centerTemp);
