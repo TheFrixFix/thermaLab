@@ -520,11 +520,14 @@ class ProbeController extends ChangeNotifier {
     final Uint32List colors = palette.rgba;
     final Uint32List pixels = Uint32List(w * h);
     if (byTemperature) {
+      final double span = math.max(hi - lo, 0.5);
       // Colour per count, then per pixel.
       final Uint32List lut = Uint32List(kTableSize);
       for (int c = 0; c < kTableSize; c++) {
         final double temp = t.values[c];
-        lut[c] = temp.isNaN ? 0xFF000000 : colors[paletteIndex(temp, lo, hi)];
+        lut[c] = temp.isNaN
+            ? 0xFF000000
+            : colors[(((temp - lo) / span) * 255).round().clamp(0, 255)];
       }
       for (int i = 0; i < w * h; i++) {
         pixels[i] = lut[counts[i].clamp(0, kTableSize - 1)];

@@ -164,6 +164,21 @@ void main() {
       expect(n.update(#a, 25, 2, average: false), 25);
     });
 
+    test('a value too far from the printed one shows at once', () {
+      double now = 0;
+      final PrintedNumbers n = PrintedNumbers(clock: () => now);
+      n.update(#a, 30, 2, average: false, maxError: 0.5);
+      now = 0.1;
+      expect(n.update(#a, 30.4, 2, average: false, maxError: 0.5), 30);
+      now = 0.2;
+      expect(n.update(#a, 31, 2, average: false, maxError: 0.5), 31);
+      // The wait starts again from the jump.
+      now = 0.6;
+      expect(n.update(#a, 31.3, 2, average: false, maxError: 0.5), 31);
+      now = 0.75;
+      expect(n.update(#a, 31.3, 2, average: false, maxError: 0.5), 31.3);
+    });
+
     test('NaN shows at once, and so does the first value after it', () {
       double now = 0;
       final PrintedNumbers n = PrintedNumbers(clock: () => now);

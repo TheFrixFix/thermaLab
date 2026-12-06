@@ -6,12 +6,15 @@ import '../render/scene_layout.dart';
 import '../render/scene_painter.dart';
 
 /// Assembles the drawable scene from the controller's latest frame, or null
-/// while there is nothing to show.
+/// while there is nothing to show. With [still] the scale shows the range
+/// the picture is coloured with instead of its printed ends: a photo is a
+/// single frame, so its scale must match that frame's colours exactly.
 SceneData? buildScene(
   ProbeController c, {
   VisibleCamera? camera,
   int? highlightedPointId,
   bool editing = false,
+  bool still = false,
 }) {
   final ui.Image? image = c.image;
   final FrameStats? s = c.stats;
@@ -63,7 +66,9 @@ SceneData? buildScene(
     );
   }
 
-  final (double scaleLow, double scaleHigh) = c.printedScale;
+  final (double scaleLow, double scaleHigh) = still
+      ? (c.scaleLow, c.scaleHigh)
+      : c.printedScale;
   return SceneData(
     image: image,
     sensorWidth: f.width,
@@ -72,8 +77,6 @@ SceneData? buildScene(
     palette: c.palette,
     scaleLow: scaleLow,
     scaleHigh: scaleHigh,
-    imageLow: c.scaleLow,
-    imageHigh: c.scaleHigh,
     temperatureUnit: c.temperatureUnit,
     markers: markers,
     timestamp: DateTime.now(),

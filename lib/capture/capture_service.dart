@@ -138,7 +138,7 @@ class CaptureService extends ChangeNotifier {
 
   /// Saves the current view to the gallery. Returns an error message or null.
   Future<String?> takePhoto() async {
-    final SceneData? data = buildScene(controller, camera: camera);
+    final SceneData? data = buildScene(controller, camera: camera, still: true);
     if (data == null) return 'No image yet';
     // Render first: a permission dialog would send the app to the
     // background, where the GPU cannot rasterize.
