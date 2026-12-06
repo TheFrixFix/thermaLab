@@ -232,15 +232,16 @@ void main() {
     test('a new extreme takes over only beyond the hysteresis', () {
       final FrameProcessor p = FrameProcessor();
       run(p, scene());
-      // B is 0.15 °C hotter than A: below the 0.2 °C hysteresis.
-      run(p, scene(bCount: 1303));
+      // B's pixel is 1.5 °C hotter than A's, but its 3x3 mean only
+      // 0.15 °C: below the 0.2 °C hysteresis.
+      run(p, scene(bCount: 1330));
       expect(p.stats!.hottest, (10, 5));
       expect(p.hotMarker, (2.0, 2.0));
-      // 0.25 °C hotter: B becomes the target, the marker glides 35 %.
-      run(p, scene(bCount: 1305));
+      // 3x3 mean 0.25 °C hotter: B becomes the target, the marker glides 35 %.
+      run(p, scene(bCount: 1345));
       expect(p.hotMarker!.$1, closeTo(2 + 8 * 0.35, 1e-9));
       expect(p.hotMarker!.$2, closeTo(2 + 3 * 0.35, 1e-9));
-      run(p, scene(bCount: 1305));
+      run(p, scene(bCount: 1345));
       expect(p.hotMarker!.$1, closeTo(4.8 + 5.2 * 0.35, 1e-9));
       expect(p.hotMarker!.$2, closeTo(3.05 + 1.95 * 0.35, 1e-9));
       expect(p.coldMarker, (3.0, 6.0));
