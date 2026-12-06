@@ -29,6 +29,7 @@ class AgcParams {
     this.deadband = 0.3,
     this.readoutRate = 2,
     this.scaleRate = 2,
+    this.scaleCatchUp = 0.05,
   });
 
   /// The user's settings on top of the fixed defaults.
@@ -67,6 +68,12 @@ class AgcParams {
   /// The scale's printed numbers change at most this many times per
   /// second.
   final double scaleRate;
+
+  /// Between those changes, a printed end of the scale jumps to the
+  /// picture's range at once when it is off by more than this share of the
+  /// span. The colours follow the scene every frame, so this keeps each
+  /// printed number close to its colour in the picture.
+  final double scaleCatchUp;
 }
 
 /// Smooths a range (a scale's ends) over time. Each end follows its
@@ -166,11 +173,22 @@ class PrintedNumbers {
   /// 1/[rate] seconds have passed since the last change it becomes the mean
   /// of the frames since then (with [average] false, [x] itself). The first
   /// value, NaN and the first value after NaN show at once, and so does
-  /// every value when [rate] is 0.
-  double update(Object key, double x, double rate, {bool average = true}) {
+  /// every value when [rate] is 0 or [x] is more than [maxError] away from
+  /// the printed number.
+  double update(
+    Object key,
+    double x,
+    double rate, {
+    bool average = true,
+    double maxError = double.infinity,
+  }) {
     final double now = _clock();
     final _Printed? p = _numbers[key];
-    if (p == null || rate <= 0 || x.isNaN || p.shown.isNaN) {
+    if (p == null ||
+        rate <= 0 ||
+        x.isNaN ||
+        p.shown.isNaN ||
+        (x - p.shown).abs() > maxError) {
       _numbers[key] = _Printed(x, now);
       return x;
     }

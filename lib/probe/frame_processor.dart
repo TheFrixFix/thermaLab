@@ -315,17 +315,20 @@ class FrameProcessor {
       (Object k) => k is! (String, int) || spotTemps.containsKey(k.$2),
     );
     final double scaleRate = fixedScale ? 0 : agc.scaleRate;
+    final double maxError = (scaleHigh - scaleLow) * agc.scaleCatchUp;
     printedScaleLow = _printed.update(
       #scaleLow,
       scaleLow,
       scaleRate,
       average: false,
+      maxError: maxError,
     );
     printedScaleHigh = _printed.update(
       #scaleHigh,
       scaleHigh,
       scaleRate,
       average: false,
+      maxError: maxError,
     );
   }
 
