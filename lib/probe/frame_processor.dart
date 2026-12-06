@@ -85,6 +85,11 @@ class FrameProcessor {
 
   /// The numbers as printed on screen, see [PrintedNumbers].
   late final PrintedNumbers _printed = PrintedNumbers(clock: _clock);
+
+  /// Printed readings of the coldest and hottest markers' spots: the mean
+  /// of the 3x3 window each marker holds on to, not the best window
+  /// anywhere in the frame, so the label describes the spot the marker
+  /// shows.
   double printedMin = double.nan;
   double printedMax = double.nan;
   double printedCentre = double.nan;
@@ -137,6 +142,10 @@ class FrameProcessor {
   /// Centre of each marker's spot, the 3x3 window a new extreme must beat.
   (int, int)? _hotBox;
   (int, int)? _coldBox;
+  /// Readings of the markers' spots (their 3x3 windows) in the latest
+  /// frame, in °C.
+  double _hotBoxTemp = double.nan;
+  double _coldBoxTemp = double.nan;
 
   /// Forgets the latest results and marker positions (on disconnect).
   /// [scaleLow], [scaleHigh] and [preFlatCounts] are kept.
@@ -147,6 +156,8 @@ class FrameProcessor {
     _coldTarget = null;
     _hotBox = null;
     _coldBox = null;
+    _hotBoxTemp = double.nan;
+    _coldBoxTemp = double.nan;
     processedCounts = null;
     table = null;
     stats = null;
@@ -324,20 +335,25 @@ class FrameProcessor {
   /// holding the fixed ends until its next change.
   void _print(AgcParams agc, double centerTemp, {required bool fixedScale}) {
     final double rate = agc.readoutRate;
-    printedMin = _printed.update(#coldest, rawMinTemp, rate);
-    printedMax = _printed.update(#hottest, rawMaxTemp, rate);
+    // Keyed by the spot like the points below: when a marker moves to
+    // another spot its label shows that spot at once instead of averaging
+    // in the old one.
+    final Object coldKey = (#coldest, _coldBox);
+    final Object hotKey = (#hottest, _hotBox);
+    printedMin = _printed.update(coldKey, _coldBoxTemp, rate);
+    printedMax = _printed.update(hotKey, _hotBoxTemp, rate);
     printedCentre = _printed.update(#centre, centerTemp, rate);
     printedSpots.clear();
-    final Set<Object> spotKeys = <Object>{};
+    final Set<Object> liveKeys = <Object>{coldKey, hotKey};
     spotTemps.forEach((int id, double v) {
       final Object key = (#spot, id, _spotAt[id]);
-      spotKeys.add(key);
+      liveKeys.add(key);
       printedSpots[id] = _printed.update(key, v, rate);
     });
     _printed.retain(
-      (Object k) =>
-          (k is! (Symbol, int, (int, int)?) || spotKeys.contains(k)) &&
-          !(fixedScale && (k == #scaleLow || k == #scaleHigh)),
+      (Object k) => k is Symbol
+          ? !(fixedScale && (k == #scaleLow || k == #scaleHigh))
+          : liveKeys.contains(k),
     );
     if (fixedScale) {
       printedScaleLow = scaleLow;
@@ -396,6 +412,8 @@ class FrameProcessor {
       _coldBox = at(b.minCentre);
       _coldTarget = at(b.minIndex);
     }
+    _hotBoxTemp = tempAt(_hotBox!);
+    _coldBoxTemp = tempAt(_coldBox!);
     hotMarker = _glide(hotMarker, _hotTarget!);
     coldMarker = _glide(coldMarker, _coldTarget!);
   }
