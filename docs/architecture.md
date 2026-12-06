@@ -101,7 +101,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `csv_logger.dart` | CSV temperature log |
 | `live_server.dart` | HTTP and WebSocket server, see [web-protocol.md](web-protocol.md) |
 | `lib/overlay/` | Phone-camera overlay (edges or blend, automatic alignment), switched off in `overlay_feature.dart`: too slow, and with the cameras ~10 cm apart and no depth data one calibration fits one distance only. `visible_camera.dart` (phone camera), `alignment.dart` (image matching), `overlay_engine.dart` (calibration and tracking) |
-| `assets/web/index.html` | Browser viewer, one file, no external resources |
+| `assets/web/index.html` | Browser viewer, one file, no external resources. Its settings panel mirrors the tabs of the phone's settings sheet |
 | `android/app/src/main/kotlin/…/` | `MainActivity.kt` (channel, microphone permission), `VideoEncoder.kt` (H.264 from Flutter frames plus an optional AAC microphone track; both are stamped on the same monotonic clock, and the muxer holds samples back until both tracks have a format and drops sound from before the first frame) |
 | `packages/flutter_ffi_uvc/` | Vendored libuvc plugin; changes listed in its `FORK.md` |
 | `test/` | Unit tests, mostly for `lib/t2s/`, `lib/render/`, `frame_processor.dart`, `display_agc.dart` and the revision check in `shutter_control.dart`; `t2s_fixture.dart` builds fake frames |
@@ -110,10 +110,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 ## Where to change things
 
 - New camera model: `camera_catalog.dart`, then [cameras.md](cameras.md).
-- New display setting: state, preference and settings key in
-  `view_settings.dart`, a forwarding getter in `probe_controller.dart`,
-  drawing in `scene_painter.dart`, control in `sheet_tabs.dart`, remote
-  `set` key in `capture_service.dart` and `assets/web/index.html`.
+- New display setting: state, preference and settings key in `view_settings.dart` (which also makes it settable from the browser), a forwarding getter in `probe_controller.dart`, drawing in `scene_painter.dart`, control in `sheet_tabs.dart` and in `assets/web/index.html`. The browser's settings panel has the same tabs as the phone's settings sheet (minus Live and More), so put the control in the same tab on both.
 - Statistics, scale, hottest/coldest markers: `frame_processor.dart`, with tests in `test/frame_processor_test.dart`. How the automatic scale moves and how often the printed numbers change: `display_agc.dart`, tests in `test/display_agc_test.dart`. The recordings, analysis tools and notes behind its fixed values are on the research/display-agc branch, not in main.
 - Shutter correction or its timing: `shutter_control.dart`.
 - New measurement parameter: `MeasurementParam` in `measurement_settings.dart` (with its Xtherm parameter address), its use in `radiometry.dart`, a slider in `measurement_sliders.dart`.

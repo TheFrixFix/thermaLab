@@ -108,7 +108,7 @@ class _ViewerPageState extends State<ViewerPage> {
           'Like most thermal cameras, this one reads the edges of the '
           'picture a few degrees warmer than the centre. A one-time '
           'measurement on an evenly warm surface corrects this. You can also '
-          'do it later under Adjust › Measure.',
+          'do it later under Settings › Camera.',
         ),
         actions: <Widget>[
           TextButton(
@@ -673,7 +673,7 @@ class _ViewerPageState extends State<ViewerPage> {
               ),
               _ToolButton(
                 icon: Icons.tune,
-                label: 'Adjust',
+                label: 'Settings',
                 turns: iconTurns,
                 active: sheetOpen,
                 onPressed: () => setState(

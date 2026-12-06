@@ -143,6 +143,8 @@ class ViewSettings {
     'quarterTurns': quarterTurns,
     'pictureTurns': pictureTurns,
     'minSpan': minSpan,
+    'scaleSpeed': scaleSpeed.name,
+    'numberRate': numberRate,
     'fixedScale': fixedScale,
     'fixedMin': fixedMin,
     'fixedMax': fixedMax,
@@ -180,6 +182,13 @@ class ViewSettings {
         if (v == null) return;
         minSpan = v.clamp(0, 50).toDouble();
         await prefs.setDouble('minSpan', minSpan);
+      case 'scaleSpeed':
+        await setScaleSpeed(enumByName(ScaleSpeed.values, value, scaleSpeed));
+        return;
+      case 'numberRate':
+        final double? v = asDouble();
+        if (v != null) await setNumberRate(v.clamp(0.5, 10).toDouble());
+        return;
       case 'fixedScale':
         if (value is! bool) return;
         fixedScale = value;

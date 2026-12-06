@@ -100,6 +100,15 @@
   dialog td { padding: 3px 10px 3px 0; vertical-align: top; }
   code { font-family: ui-monospace, Consolas, monospace; color: #ffb38f; }
   .row input[type=range] { width: 100%; }
+  [hidden] { display: none !important; }
+  .tabs { display: flex; gap: 2px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 6px 4px; border: 0; border-bottom: 2px solid transparent;
+    border-radius: 0; background: none; color: var(--muted); }
+  .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .note { color: var(--muted); font-size: 12px; }
+  .corr { margin: 0 0 8px; }
+  .corr div { display: flex; justify-content: space-between; font-size: 13px; }
+  .corr span { font-variant-numeric: tabular-nums; }
   .inline { display: flex; gap: 8px; align-items: center; }
   #toast {
     position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
@@ -159,38 +168,71 @@
         downloaded from this browser.</p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
-    <aside id="settings" class="panel" aria-label="Display settings">
-      <h2>Display settings <button id="closeSettings" aria-label="Close">✕</button></h2>
-      <div class="row"><label for="sPalette">Colour palette</label><select id="sPalette"></select></div>
-      <div class="row"><label for="sTempUnit">Temperature unit</label>
-        <select id="sTempUnit"><option value="celsius">°C</option><option value="fahrenheit">°F</option><option value="kelvin">K</option></select></div>
-      <div class="row"><label>Rotation</label><button id="sRotate">Rotate 90°</button> <span id="sRotation"></span></div>
-      <div class="row"><label><input type="checkbox" id="sMirror"> Mirror image</label></div>
-      <div class="row"><label><input type="checkbox" id="sFixed"> Fixed scale</label>
-        <div class="inline"><input type="number" id="sMin" step="1"> … <input type="number" id="sMax" step="1"> <span class="tUnit">°C</span></div></div>
-      <div class="row"><label for="sSpan">Minimum scale span: <span id="sSpanVal"></span> <span class="tUnit">°C</span></label>
-        <input type="range" id="sSpan" min="0" max="20" step="1"></div>
-      <div class="row"><label>Show in the image</label>
-        <label><input type="checkbox" id="lClock"> Clock</label>
-        <label><input type="checkbox" id="lScale"> Scale</label>
-        <label><input type="checkbox" id="lCentre"> Centre</label>
-        <label><input type="checkbox" id="lHot"> Max</label>
-        <label><input type="checkbox" id="lCold"> Min</label></div>
-      <div class="row"><label for="sOutline">Outline around marker labels</label>
-        <select id="sOutline"><option value="0">Shadow</option><option value="1">Normal</option><option value="2">Thick</option></select></div>
-      <div class="row"><label for="sScaleStyle">Scale</label>
-        <select id="sScaleStyle"><option value="detailed">Detailed</option><option value="simple">Simple</option></select></div>
-      <div class="row"><label for="sScaleUnit">Scale unit location (simple scale)</label>
-        <select id="sScaleUnit"><option value="side">Left of the bar</option><option value="above">Above</option>
-        <option value="below">Below</option><option value="inPills">With the limits</option><option value="hidden">None</option></select></div>
-      <div class="row"><label><input type="checkbox" id="sAuto"> Automatic shutter</label></div>
-      <div class="row"><label><input type="checkbox" id="sFlat"> Lens shading correction</label></div>
-      <h2 style="margin-top:18px">Temperature log</h2>
-      <div class="row"><label><input type="checkbox" id="sCsv"> CSV logging</label></div>
-      <div class="row"><label for="sCsvInterval">Log interval</label>
-        <select id="sCsvInterval"><option value="0.5">0.5 s</option><option value="1">1 s</option>
-        <option value="5">5 s</option><option value="10">10 s</option></select></div>
-      <p style="color:var(--muted);font-size:12px">Long-press or double-click the image to add a measurement point, drag it to move, drag it onto the bin to delete.</p>
+    <aside id="settings" class="panel" aria-label="Settings">
+      <h2>Settings <button id="closeSettings" aria-label="Close">✕</button></h2>
+      <!-- Same tabs, in the same order, as the phone's settings sheet. Live and
+           More are left out: they only make sense on the phone. -->
+      <nav class="tabs" role="tablist">
+        <button data-tab="look" role="tab">Look</button>
+        <button data-tab="scale" role="tab">Scale</button>
+        <button data-tab="camera" role="tab">Camera</button>
+        <button data-tab="record" role="tab">Record</button>
+      </nav>
+      <section data-pane="look">
+        <div class="row"><label for="sPalette">Palette</label><select id="sPalette"></select></div>
+        <div class="row"><label>Image elements</label>
+          <label><input type="checkbox" id="lClock"> Clock</label>
+          <label><input type="checkbox" id="lScale"> Scale</label>
+          <label><input type="checkbox" id="lCentre"> Centre</label>
+          <label><input type="checkbox" id="lHot"> Hottest</label>
+          <label><input type="checkbox" id="lCold"> Coldest</label></div>
+        <div class="row"><label>Orientation of the image</label>
+          <button id="sRotate">Rotate 90°</button> <span id="sRotation"></span>
+          <label><input type="checkbox" id="sMirror"> Mirror</label></div>
+        <div class="row"><label for="sOutline">Label outline</label>
+          <select id="sOutline"><option value="0">Shadow</option><option value="1">Normal</option><option value="2">Thick</option></select></div>
+        <p class="note">Long-press or double-click the image to add a measurement point, drag it to move, drag it onto the bin to delete.</p>
+      </section>
+      <section data-pane="scale">
+        <div class="row"><label for="sTempUnit">Temperature unit</label>
+          <select id="sTempUnit"><option value="celsius">°C</option><option value="fahrenheit">°F</option><option value="kelvin">K</option></select></div>
+        <div class="row"><label for="sRange">Range</label>
+          <select id="sRange"><option value="auto">Auto range</option><option value="fixed">Fixed range</option></select></div>
+        <div class="row" id="rFixed"><label>Fixed range</label>
+          <div class="inline"><input type="number" id="sMin" step="1"> … <input type="number" id="sMax" step="1"> <span class="tUnit">°C</span></div></div>
+        <div class="row" id="rSpeed"><label for="sSpeed">Auto adjustment speed</label>
+          <select id="sSpeed"><option value="calm">Calm</option><option value="normal">Normal</option><option value="fast">Fast</option></select></div>
+        <div class="row"><label for="sScaleStyle">Scale style</label>
+          <select id="sScaleStyle"><option value="detailed">Detailed</option><option value="simple">Simple</option></select></div>
+        <div class="row" id="rScaleUnit"><label for="sScaleUnit">Scale unit position</label>
+          <select id="sScaleUnit"><option value="side">Beside</option><option value="above">Above</option>
+          <option value="below">Below</option><option value="inPills">With limits</option><option value="hidden">None</option></select></div>
+        <div class="row"><label for="sRate">Text update rate</label>
+          <select id="sRate"><option value="1">1 / s</option><option value="2">2 / s</option><option value="5">5 / s</option></select></div>
+        <div class="row" id="rSpan"><label for="sSpan">Minimum span: <span id="sSpanVal"></span> <span class="tUnit">°C</span></label>
+          <input type="range" id="sSpan" min="0" max="20" step="1"></div>
+      </section>
+      <section data-pane="camera">
+        <div class="row"><label>Corrections</label>
+          <p class="note" id="corrWait">Waiting for the camera.</p>
+          <div id="corr"></div>
+          <button id="corrReset">Reset to defaults</button></div>
+        <div class="row"><label>Shutter and lens shading</label>
+          <label><input type="checkbox" id="sAuto"> Automatic shutter</label>
+          <label><input type="checkbox" id="sFlat"> Lens shading correction</label>
+          <div class="inline" style="margin-top:6px"><button id="shMeasure">Measure lens shading</button>
+          <button id="shRemove">Remove</button></div></div>
+      </section>
+      <section data-pane="record">
+        <div class="row"><label>Video</label>
+          <label><input type="checkbox" id="sAudio"> Record sound</label>
+          <p class="note">Adds the phone's microphone to videos. The phone may ask for the microphone permission.</p></div>
+        <div class="row"><label>Temperature log</label>
+          <label><input type="checkbox" id="sCsv"> CSV logging</label></div>
+        <div class="row" id="rCsvInterval"><label for="sCsvInterval">Log interval</label>
+          <select id="sCsvInterval"><option value="0.5">0.5 s</option><option value="1">1 s</option>
+          <option value="5">5 s</option><option value="10">10 s</option></select></div>
+      </section>
     </aside>
   </div>
   <section id="side" aria-label="Temperature log">
@@ -404,7 +446,7 @@ function paintScene(cw, ch, fit, interactive) {
 }
 
 // ---------------------------------------------------------------- downloads
-const PATTERN_KEY = 't2s.pattern', APPEND_KEY = 't2s.appendDate', COUNTER_KEY = 't2s.counter';
+const PATTERN_KEY = 't2s.pattern', APPEND_KEY = 't2s.appendDate', COUNTER_KEY = 't2s.counter', TAB_KEY = 't2s.settingsTab';
 function store(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
 function load(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
 
@@ -714,7 +756,9 @@ function syncControls(h) {
   const U = tu();
   setIfIdle($('sTempUnit'), 'value', s.temperatureUnit || 'celsius');
   for (const el of document.querySelectorAll('.tUnit')) el.textContent = U.symbol;
-  setIfIdle($('sFixed'), 'checked', s.fixedScale);
+  setIfIdle($('sRange'), 'value', s.fixedScale ? 'fixed' : 'auto');
+  setIfIdle($('sSpeed'), 'value', s.scaleSpeed || 'normal');
+  setIfIdle($('sRate'), 'value', String(s.numberRate ?? 2));
   setIfIdle($('sMin'), 'value', Math.round(U.from(s.fixedMin)));
   setIfIdle($('sMax'), 'value', Math.round(U.from(s.fixedMax)));
   $('sSpan').max = String(Math.round(20 * U.span));
@@ -725,17 +769,22 @@ function syncControls(h) {
   setIfIdle($('sOutline'), 'value', String(s.labelOutline));
   setIfIdle($('sScaleStyle'), 'value', s.scaleStyle || 'detailed');
   setIfIdle($('sScaleUnit'), 'value', s.scaleUnit || 'side');
-  $('sScaleUnit').disabled = s.scaleStyle !== 'simple';
+  $('rScaleUnit').hidden = s.scaleStyle !== 'simple';
   setIfIdle($('sAuto'), 'checked', s.autoShutter);
   setIfIdle($('sMirror'), 'checked', !!s.mirror);
   const csv = h.csv || {};
   setIfIdle($('sCsv'), 'checked', !!csv.enabled);
   if (csv.interval !== undefined) setIfIdle($('sCsvInterval'), 'value', String(csv.interval));
-  $('sCsvInterval').disabled = !csv.enabled;
+  $('rCsvInterval').hidden = !csv.enabled;
   setIfIdle($('sFlat'), 'checked', !!s.flatField && !!s.flatFieldCalibrated);
+  $('shRemove').hidden = !s.flatFieldCalibrated;
+  $('shMeasure').disabled = !!h.busy;
+  setIfIdle($('sAudio'), 'checked', !!h.recordAudio);
+  syncCorrections(h);
   $('sFlat').disabled = !s.flatFieldCalibrated;
-  $('sMin').disabled = $('sMax').disabled = !s.fixedScale;
-  $('sSpan').disabled = s.fixedScale;
+  // Like the phone: fixed range shows its limits, auto range its speed and span.
+  $('rFixed').hidden = !s.fixedScale;
+  $('rSpeed').hidden = $('rSpan').hidden = s.fixedScale;
 }
 let toastTimer = null;
 function toast(msg) {
@@ -751,6 +800,14 @@ $('bRecord').onclick = () => send({ c: 'record' });
 $('bCsv').onclick = () => send({ c: 'csv' });
 $('bCsvNew').onclick = () => send({ c: 'csvNew' });
 $('bSettings').onclick = () => { $('downloads').classList.remove('open'); $('settings').classList.toggle('open'); };
+function showTab(name) {
+  if (!document.querySelector(`#settings [data-pane="${name}"]`)) name = 'look';
+  for (const b of document.querySelectorAll('#settings .tabs button')) b.classList.toggle('on', b.dataset.tab === name);
+  for (const p of document.querySelectorAll('#settings [data-pane]')) p.hidden = p.dataset.pane !== name;
+  store(TAB_KEY, name);
+}
+for (const b of document.querySelectorAll('#settings .tabs button')) b.onclick = () => showTab(b.dataset.tab);
+showTab(load(TAB_KEY, 'look'));
 $('closeSettings').onclick = () => $('settings').classList.remove('open');
 $('bDownload').onclick = () => { $('settings').classList.remove('open'); $('downloads').classList.toggle('open'); updatePreview(); };
 $('closeDownloads').onclick = () => $('downloads').classList.remove('open');
@@ -770,7 +827,9 @@ $('bFull').onclick = () => {
 $('bSize').onchange = (e) => { sizeFactor = parseFloat(e.target.value); if (frame) requestAnimationFrame(draw); };
 $('sPalette').onchange = (e) => set('palette', e.target.value);
 $('sRotate').onclick = () => frame && set('quarterTurns', (frame.h.settings.quarterTurns + 1) % 4);
-$('sFixed').onchange = (e) => set('fixedScale', e.target.checked);
+$('sRange').onchange = (e) => set('fixedScale', e.target.value === 'fixed');
+$('sSpeed').onchange = (e) => set('scaleSpeed', e.target.value);
+$('sRate').onchange = (e) => set('numberRate', parseFloat(e.target.value));
 $('sTempUnit').onchange = (e) => set('temperatureUnit', e.target.value);
 $('sMin').onchange = (e) => set('fixedMin', tu().to(parseFloat(e.target.value)));
 $('sMax').onchange = (e) => set('fixedMax', tu().to(parseFloat(e.target.value)));
@@ -787,6 +846,73 @@ $('sFlat').onchange = (e) => set('flatField', e.target.checked);
 $('sCsv').onchange = (e) => set('csvEnabled', e.target.checked);
 $('sCsvInterval').onchange = (e) => set('csvInterval', parseFloat(e.target.value));
 $('bCsvDown').onclick = downloadCsv;
+
+// Corrections, like the phone's Corrections page. Values arrive in °C,
+// metres and fractions; temperatures are shown in whole display units.
+const CORRECTIONS = [
+  { k: 'emissivity', label: 'Emissivity', min: 0.1, max: 1, step: 0.01, show: (v) => v.toFixed(2) },
+  { k: 'distance', label: 'Distance', min: 0, max: 20, step: 0.25, show: (v) => v.toFixed(2) + ' m' },
+  { k: 'reflectedTemp', label: 'Reflected temperature', min: -20, max: 100, temp: true },
+  { k: 'airTemp', label: 'Air temperature', min: -20, max: 60, temp: true },
+  { k: 'humidity', label: 'Air humidity', min: 0, max: 1, step: 0.05, show: (v) => Math.round(v * 100) + ' %' },
+];
+function corrRange(c) {
+  if (!c.temp) return c;
+  const U = tu();
+  return { min: Math.round(U.from(c.min)), max: Math.round(U.from(c.max)), step: 1,
+    show: (v) => Math.round(v) + ' ' + U.symbol };
+}
+// Slider value in display units for a stored value, and back.
+function corrShown(c, v) { return c.temp ? tu().from(v) : v; }
+function corrStored(c, v) { return c.temp ? tu().to(v) : v; }
+for (const c of CORRECTIONS) {
+  const box = document.createElement('div');
+  box.className = 'corr';
+  box.innerHTML = `<div><label for="c_${c.k}">${c.label}</label><span id="cv_${c.k}"></span></div>
+    <input type="range" id="c_${c.k}">`;
+  $('corr').appendChild(box);
+  const el = box.querySelector('input');
+  let lastSent = 0;
+  el.oninput = () => {
+    const v = parseFloat(el.value);
+    $('cv_' + c.k).textContent = corrRange(c).show(v);
+    const now = performance.now();
+    if (now - lastSent < 80) return;
+    lastSent = now;
+    send({ c: 'correct', k: c.k, v: corrStored(c, v), commit: false });
+  };
+  el.onchange = () => send({ c: 'correct', k: c.k, v: corrStored(c, parseFloat(el.value)) });
+}
+function syncCorrections(h) {
+  const vals = h.corrections || {};
+  const ready = Object.keys(vals).length > 0;
+  $('corrWait').hidden = ready;
+  $('corr').hidden = $('corrReset').hidden = !ready;
+  if (!ready) return;
+  for (const c of CORRECTIONS) {
+    const el = $('c_' + c.k), r = corrRange(c);
+    // Xtherm cameras keep the distance in whole metres.
+    const step = c.k === 'distance' && h.family === 'xtherm' ? 1 : r.step;
+    if (el.min !== String(r.min)) el.min = r.min;
+    if (el.max !== String(r.max)) el.max = r.max;
+    if (el.step !== String(step)) el.step = step;
+    if (document.activeElement === el) continue;
+    const v = corrShown(c, vals[c.k]);
+    el.value = v;
+    $('cv_' + c.k).textContent = r.show(v);
+  }
+}
+$('corrReset').onclick = () => { if (confirm('Reset all corrections to the defaults (emissivity 0.95, 1 m, 20 °C, 50 %)?')) send({ c: 'correctReset' }); };
+$('shMeasure').onclick = () => {
+  if (confirm('Point the camera at a surface that has the same temperature everywhere: a plain wall, '
+    + 'a closed door, or a sheet of paper held a few centimetres in front of the lens (blurry is fine). '
+    + 'Keep it filling the whole picture and hold still for about three seconds.\n\nStart measuring?')) {
+    send({ c: 'shadingMeasure' });
+    toast('Measuring lens shading…');
+  }
+};
+$('shRemove').onclick = () => { if (confirm('Remove the lens shading correction?')) send({ c: 'shadingRemove' }); };
+$('sAudio').onchange = (e) => set('recordAudio', e.target.checked);
 window.addEventListener('resize', () => frame && requestAnimationFrame(draw));
 
 // ---------------------------------------------------------------- pointer

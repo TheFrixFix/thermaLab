@@ -6,7 +6,7 @@ Code: `lib/capture/live_server.dart`, `lib/capture/capture_service.dart`.
 - **Phone → browser:** one binary message per frame:
   `[uint32 LE header length][header JSON][pad to even][int16 LE grid]`. The
   grid holds temperatures in 0.1 °C in sensor orientation, row-delta coded so
-  that WebSocket compression shrinks it well. The header carries the scale twice: `lo` and `hi`, which the picture is coloured with on every frame, and `barLo` and `barHi`, the scale's printed ends, which change only a few times per second like the numbers on the phone. Then markers, timestamp, settings, recording and CSV state, and the palette as a
+  that WebSocket compression shrinks it well. The header carries the scale twice: `lo` and `hi`, which the picture is coloured with on every frame, and `barLo` and `barHi`, the scale's printed ends, which change only a few times per second like the numbers on the phone. Then markers, timestamp, settings, the corrections (`corrections`, empty until the camera reports them, and `family`, since Xtherm cameras keep the distance in whole metres), recording, sound and CSV state, and the palette as a
   colour table whenever it changes. All temperatures (grid, scale, markers,
   scale settings) are in °C whatever the display unit; the browser converts
   them using the `temperatureUnit` setting (`celsius`, `fahrenheit`,
@@ -15,7 +15,8 @@ Code: `lib/capture/live_server.dart`, `lib/capture/capture_service.dart`.
 - **Browser → phone:** JSON commands, `{"c": "ack"}` after each frame (flow
   control, at most two frames in flight) and remote-control commands such as
   `shutter`, `photo`, `record`, `csv`, `csvNew`, `add`, `move`, `remove` and
-  `set` (key/value display settings).
+  `set` (key/value: the display settings from the header, plus `csvEnabled` and `csvInterval` for the CSV log and `recordAudio`, which may make the phone ask for the microphone permission).
+  Corrections: `{"c": "correct", "k": NAME, "v": VALUE, "commit": BOOL}` with NAME one of `emissivity`, `distance` (m), `reflectedTemp`, `airTemp` (°C) and `humidity` (0..1); `commit` false while a slider is dragged, so the camera is written only on release. `correctReset` sets them back to the defaults. `shadingMeasure` measures the lens shading (about three seconds; the reply toast says how it went) and `shadingRemove` deletes it.
 - **HTTP:** `/csv` returns the current or last CSV log, `/csvdata?from=N` the
   log rows from index N as JSON for the live table, temperatures in °C. The
   CSV file itself is written in the display unit.

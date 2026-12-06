@@ -354,6 +354,15 @@ class CaptureService extends ChangeNotifier {
         for (final MeasurePoint p in controller.measurePoints) p.id,
       ],
       'settings': controller.viewSettings(),
+      // Corrections in °C, metres and fractions; empty until the camera
+      // reports them. Xtherm cameras keep the distance in whole metres.
+      'corrections': <String, double>{
+        for (final MapEntry<MeasurementParam, double> e
+            in controller.measurementValues.entries)
+          e.key.name: e.value,
+      },
+      'family': controller.family.name,
+      'recordAudio': recordAudio,
       'palettes': <String>[for (final Palette p in Palette.all) p.name],
       'remote': remoteControl,
       'recording': recording,
@@ -439,10 +448,42 @@ class CaptureService extends ChangeNotifier {
         if (!csv.hasData) return null;
         await csv.finish();
         return 'Log closed. The next CSV recording starts a new file.';
+      case 'correct':
+        final MeasurementParam? param = MeasurementParam.values
+            .where((MeasurementParam p) => p.name == cmd['k'])
+            .firstOrNull;
+        final Object? value = cmd['v'];
+        if (param == null ||
+            value is! num ||
+            controller.measurementValues.isEmpty) {
+          return null;
+        }
+        await controller.setMeasurementValue(
+          param,
+          value.toDouble(),
+          commit: cmd['commit'] != false,
+        );
+        return null;
+      case 'correctReset':
+        if (controller.measurementValues.isEmpty) return null;
+        await controller.resetMeasurement();
+        return 'Corrections reset to the defaults';
+      case 'shadingMeasure':
+        if (!controller.streaming || controller.busy) {
+          return 'The camera is busy';
+        }
+        return await controller.calibrateFlatField();
+      case 'shadingRemove':
+        if (controller.flatField == null) return null;
+        await controller.resetFlatField();
+        return 'Lens shading correction removed';
       case 'set':
         final Object? key = cmd['k'];
         final Object? value = cmd['v'];
-        if (key == 'csvEnabled' && value is bool) {
+        if (key == 'recordAudio' && value is bool) {
+          // Switching it on asks for the microphone permission on the phone.
+          return await setRecordAudio(value);
+        } else if (key == 'csvEnabled' && value is bool) {
           await csv.setEnabled(value);
         } else if (key == 'csvInterval' && value is num) {
           await csv.setInterval(value.toDouble().clamp(0.2, 600));

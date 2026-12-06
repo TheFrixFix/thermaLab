@@ -36,7 +36,7 @@ enum SheetSize { closed, normal, tall }
 /// the mic stay usable.
 ///
 /// The viewer owns the tab, the size and whether the Corrections page is
-/// open, so tapping the picture, Adjust or Back can change them. The sheet
+/// open, so tapping the picture, Settings or Back can change them. The sheet
 /// rebuilds only when settings change, not for every camera frame, and
 /// builds no content at all while closed.
 class SettingsSheet extends StatefulWidget {
