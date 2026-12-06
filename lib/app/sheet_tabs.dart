@@ -651,14 +651,14 @@ class _MinimumSpan extends StatelessWidget {
       padding: const EdgeInsets.only(top: 12),
       child: ExpansionTile(
         title: const Text('Advanced'),
-        subtitle: Text('Minimum span $value'),
+        subtitle: Text('Minimum auto range $value'),
         children: <Widget>[
           _SliderRow(
-            label: 'Minimum span',
+            label: 'Minimum auto range',
             value: value,
             note:
-                'The automatic scale never gets narrower than this, so evenly '
-                'warm scenes stay calm instead of showing sensor noise.',
+                'The auto range never gets narrower than this, so evenly warm '
+                'scenes stay calm instead of showing sensor noise.',
             slider: (BuildContext context) => Slider(
               value: unit.spanFromCelsius(c.minSpan).clamp(0, spanMax),
               min: 0,
