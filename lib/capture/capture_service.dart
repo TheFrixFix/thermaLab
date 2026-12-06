@@ -45,6 +45,10 @@ class CaptureService extends ChangeNotifier {
   DateTime? _recordStart;
   String? _videoPath;
   Size _videoSize = const Size(480, 640);
+
+  /// Display orientation when the recording started. The video keeps the
+  /// picture as it was then and turns the clock, scale and labels instead.
+  int _videoViewTurns = 0;
   final Stopwatch _sinceVideoFrame = Stopwatch();
   bool _videoFrameBusy = false;
   static const Duration _videoFrameInterval = Duration(milliseconds: 66);
@@ -192,6 +196,7 @@ class CaptureService extends ChangeNotifier {
       final bool audio = recordAudio && await _micPermission();
       final Directory dir = await getTemporaryDirectory();
       _videoSize = _outputSize(data);
+      _videoViewTurns = controller.viewTurns;
       _videoPath = '${dir.path}/thermal_${_fileStamp(DateTime.now())}.mp4';
       recordingAudio =
           await _video.invokeMethod<bool>('start', <String, Object>{
@@ -302,7 +307,14 @@ class CaptureService extends ChangeNotifier {
     if (data == null) return;
     _videoFrameBusy = true;
     try {
-      final ui.Image img = await renderScene(data, _videoSize, letterbox: true);
+      // The scene is drawn upright for the current display orientation;
+      // turned by its change since the start, the picture stays put.
+      final ui.Image img = await renderScene(
+        data,
+        _videoSize,
+        turns: (controller.viewTurns - _videoViewTurns) % 4,
+        letterbox: true,
+      );
       final ByteData? rgba = await img.toByteData(
         format: ui.ImageByteFormat.rawRgba,
       );
