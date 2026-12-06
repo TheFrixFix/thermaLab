@@ -577,6 +577,7 @@ class ProbeController extends ChangeNotifier {
         frameTick.value++;
         // A new frame only; skips stateTick.
         super.notifyListeners();
+        _measurement.checkFrame();
       },
     );
   }

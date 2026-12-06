@@ -6,26 +6,29 @@ import '../t2s/t2s_frame.dart';
 import 'camera_connection.dart';
 import 'probe_state.dart';
 
-/// One value the temperatures are corrected for, with its default.
+/// The values temperatures are corrected for, with their default and the
+/// range the app accepts, from the sliders or the web remote.
 enum MeasurementParam {
-  /// 0.01..1.
-  emissivity(0.95),
+  /// Fraction.
+  emissivity(0.95, 0.1, 1),
 
   /// Metres; whole metres on Xtherm cameras.
-  distance(1),
+  distance(1, 0, 20),
 
   /// °C.
-  reflectedTemp(20),
+  reflectedTemp(20, -20, 100),
 
   /// °C.
-  airTemp(20),
+  airTemp(20, -20, 60),
 
   /// Relative, 0..1.
-  humidity(0.5);
+  humidity(0.5, 0, 1);
 
-  const MeasurementParam(this.defaultValue);
+  const MeasurementParam(this.defaultValue, this.min, this.max);
 
   final double defaultValue;
+  final double min;
+  final double max;
 }
 
 /// The values temperatures are corrected for (emissivity, surroundings,
@@ -85,6 +88,24 @@ class MeasurementSettings {
     return v;
   }
 
+  /// [values] as last checked by [checkFrame].
+  Map<MeasurementParam, double> _shown = const <MeasurementParam, double>{};
+
+  /// Called for every camera frame. Xtherm values arrive with the frames
+  /// and set values expire unannounced, so this notifies when the values
+  /// differ from the last check; frames alone do not rebuild the settings.
+  void checkFrame() {
+    final Map<MeasurementParam, double> v = values;
+    final bool same =
+        v.length == _shown.length &&
+        v.entries.every(
+          (MapEntry<MeasurementParam, double> e) => _shown[e.key] == e.value,
+        );
+    if (same) return;
+    _shown = Map<MeasurementParam, double>.of(v);
+    state.notify();
+  }
+
   void loadPreferences(SharedPreferences prefs) {
     for (final MeasurementParam p in MeasurementParam.values) {
       _tiny1c[p] = prefs.getDouble(_key(p)) ?? p.defaultValue;
@@ -99,6 +120,8 @@ class MeasurementSettings {
     double value, {
     bool commit = true,
   }) async {
+    if (!value.isFinite) return;
+    value = value.clamp(p.min, p.max).toDouble();
     if (_xtherm) {
       if (p == MeasurementParam.distance) value = value.roundToDouble();
       _pending[p] = (value, DateTime.now());

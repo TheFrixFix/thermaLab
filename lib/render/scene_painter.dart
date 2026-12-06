@@ -742,18 +742,37 @@ class ScenePainter extends CustomPainter {
 
 /// Renders [data] off-screen at [size] (for photos, video and streaming).
 ///
+/// With [letterbox], a scene whose aspect differs from [size] is drawn as
+/// large as fits, centred on black, instead of stretched. A video keeps the
+/// frame size it started with even when the orientation changes meanwhile.
+///
 /// Draws from a private copy of the thermal image, because the live image
 /// is replaced (and disposed) by the next camera frame while this runs.
-Future<ui.Image> renderScene(SceneData data, Size size) async {
+Future<ui.Image> renderScene(
+  SceneData data,
+  Size size, {
+  bool letterbox = false,
+}) async {
   final ui.Image own = data.image.clone();
   final OverlayLayer? o = data.overlay;
   final ui.Image? ownOverlay = o?.image.clone();
   try {
     final ui.PictureRecorder recorder = ui.PictureRecorder();
     final Canvas canvas = Canvas(recorder);
+    Size inner = size;
+    if (letterbox && (data.aspectRatio - size.aspectRatio).abs() > 0.01) {
+      inner = data.aspectRatio > size.aspectRatio
+          ? Size(size.width, size.width / data.aspectRatio)
+          : Size(size.height * data.aspectRatio, size.height);
+      canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
+      canvas.translate(
+        (size.width - inner.width) / 2,
+        (size.height - inner.height) / 2,
+      );
+    }
     paintScene(
       canvas,
-      size,
+      inner,
       data.withImage(
         own,
         overlay: o == null

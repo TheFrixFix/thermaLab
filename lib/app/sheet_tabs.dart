@@ -76,9 +76,14 @@ class SheetTabContent extends StatelessWidget {
     );
   }
 
-  void _error(BuildContext context, String? error) {
-    if (error == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+  /// Shows the error of [task] in a snackbar, also when the sheet has
+  /// been closed meanwhile.
+  Future<void> _report(BuildContext context, Future<String?> task) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final String? error = await task;
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   List<Widget> _look() {
@@ -134,7 +139,9 @@ class SheetTabContent extends StatelessWidget {
             foregroundColor: _gold,
             side: const BorderSide(color: _gold),
           ),
-          onPressed: c.streaming ? onArrange : null,
+          onPressed: c.streaming && c.image != null && !c.calibrationPending
+              ? onArrange
+              : null,
           icon: const Icon(Icons.open_with, size: 18),
           label: const Text('Move clock and scale'),
         ),
@@ -386,10 +393,10 @@ class SheetTabContent extends StatelessWidget {
           'VIDEO.',
         ),
         value: capture.recordAudio,
-        onChanged: (bool on) async {
-          final String? error = await capture.setRecordAudio(on);
-          if (context.mounted) _error(context, error);
-        },
+        // A running video keeps the sound setting it started with.
+        onChanged: capture.recording
+            ? null
+            : (bool on) => _report(context, capture.setRecordAudio(on)),
       ),
       const _Sub('Temperature log'),
       SwitchListTile(
@@ -428,10 +435,7 @@ class SheetTabContent extends StatelessWidget {
           'Anyone in the same Wi-Fi can open the address. No password.',
         ),
         value: capture.streaming,
-        onChanged: (bool on) async {
-          final String? error = await capture.setStreaming(on);
-          if (context.mounted) _error(context, error);
-        },
+        onChanged: (bool on) => _report(context, capture.setStreaming(on)),
       ),
       if (capture.streaming) ...<Widget>[
         ListTile(
@@ -623,13 +627,11 @@ Future<void> measureLensShading(BuildContext context, ProbeController c) async {
       ],
     ),
   );
-  if (go != true) return;
+  if (go != true || !context.mounted) return;
+  // Taken now: the sheet may be closed while the camera measures.
+  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
   final String message = await c.calibrateFlatField();
-  if (context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
-  }
+  messenger.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// Advanced, folded away: the smallest span of the automatic scale, with

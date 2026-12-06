@@ -780,6 +780,7 @@ function syncControls(h) {
   $('shRemove').hidden = !s.flatFieldCalibrated;
   $('shMeasure').disabled = !!h.busy;
   setIfIdle($('sAudio'), 'checked', !!h.recordAudio);
+  $('sAudio').disabled = !!h.recording; // a running video keeps its sound setting
   syncCorrections(h);
   $('sFlat').disabled = !s.flatFieldCalibrated;
   // Like the phone: fixed range shows its limits, auto range its speed and span.

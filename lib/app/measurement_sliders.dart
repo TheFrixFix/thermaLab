@@ -38,8 +38,6 @@ String measurementSummary(ProbeController c) {
 typedef _Slider = ({
   MeasurementParam prop,
   String label,
-  double min,
-  double max,
   int divisions,
   String Function(double)? format,
 });
@@ -52,40 +50,30 @@ const List<_Slider> _sliders = <_Slider>[
   (
     prop: MeasurementParam.emissivity,
     label: 'Emissivity',
-    min: 0.1,
-    max: 1,
     divisions: 90,
     format: _fraction,
   ),
   (
     prop: MeasurementParam.distance,
     label: 'Distance',
-    min: 0,
-    max: 20,
     divisions: 80,
     format: _metres,
   ),
   (
     prop: MeasurementParam.reflectedTemp,
     label: 'Reflected temperature',
-    min: -20,
-    max: 100,
     divisions: 0,
     format: null,
   ),
   (
     prop: MeasurementParam.airTemp,
     label: 'Air temperature',
-    min: -20,
-    max: 60,
     divisions: 0,
     format: null,
   ),
   (
     prop: MeasurementParam.humidity,
     label: 'Air humidity',
-    min: 0,
-    max: 1,
     divisions: 20,
     format: _percent,
   ),
@@ -113,8 +101,12 @@ class _Tile extends StatelessWidget {
         (double v) => '${v.toStringAsFixed(0)} ${c.temperatureUnit.symbol}';
     // Temperatures in whole steps of the shown unit; other ranges as given
     // (rounding would move emissivity's lower end from 0.1 to 0).
-    final double min = temperature ? show(s.min).roundToDouble() : s.min;
-    final double max = temperature ? show(s.max).roundToDouble() : s.max;
+    final double min = temperature
+        ? show(s.prop.min).roundToDouble()
+        : s.prop.min;
+    final double max = temperature
+        ? show(s.prop.max).roundToDouble()
+        : s.prop.max;
     // Xtherm cameras store the distance in whole metres.
     final int divisions =
         temperature ||

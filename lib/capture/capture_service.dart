@@ -302,7 +302,7 @@ class CaptureService extends ChangeNotifier {
     if (data == null) return;
     _videoFrameBusy = true;
     try {
-      final ui.Image img = await renderScene(data, _videoSize);
+      final ui.Image img = await renderScene(data, _videoSize, letterbox: true);
       final ByteData? rgba = await img.toByteData(
         format: ui.ImageByteFormat.rawRgba,
       );
@@ -481,6 +481,7 @@ class CaptureService extends ChangeNotifier {
         final Object? key = cmd['k'];
         final Object? value = cmd['v'];
         if (key == 'recordAudio' && value is bool) {
+          if (recording) return 'Sound can be switched after this video';
           // Switching it on asks for the microphone permission on the phone.
           return await setRecordAudio(value);
         } else if (key == 'csvEnabled' && value is bool) {
