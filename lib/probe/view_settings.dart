@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,6 +46,12 @@ class ViewSettings {
   bool fixedScale = false;
   double fixedMin = 15;
   double fixedMax = 40;
+
+  /// Limits of the fixed range, and the least it spans: a range whose
+  /// ends meet or cross would not be used (the scale falls back to auto).
+  static const double fixedLimitLow = -20;
+  static const double fixedLimitHigh = 200;
+  static const double fixedMinWidth = 0.5;
 
   /// Unit temperatures are shown and exported in. Settings stay in °C.
   TemperatureUnit temperatureUnit = TemperatureUnit.celsius;
@@ -195,14 +202,22 @@ class ViewSettings {
         await prefs.setBool('fixedScale', value);
       case 'fixedMin':
         final double? v = asDouble();
-        if (v == null) return;
-        fixedMin = v;
-        await prefs.setDouble('fixedMin', v);
+        if (v == null || !v.isFinite) return;
+        // Stays below the upper end, which the web remote cannot see while
+        // a number is typed.
+        fixedMin = math.max(
+          fixedLimitLow,
+          math.min(v, fixedMax - fixedMinWidth),
+        );
+        await prefs.setDouble('fixedMin', fixedMin);
       case 'fixedMax':
         final double? v = asDouble();
-        if (v == null) return;
-        fixedMax = v;
-        await prefs.setDouble('fixedMax', v);
+        if (v == null || !v.isFinite) return;
+        fixedMax = math.min(
+          fixedLimitHigh,
+          math.max(v, fixedMin + fixedMinWidth),
+        );
+        await prefs.setDouble('fixedMax', fixedMax);
       case 'temperatureUnit':
         temperatureUnit = enumByName(
           TemperatureUnit.values,

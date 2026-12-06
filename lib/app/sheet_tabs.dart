@@ -699,8 +699,12 @@ class _FixedRange extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TemperatureUnit unit = c.temperatureUnit;
-    final double lo = unit.fromCelsius(-20).roundToDouble();
-    final double hi = unit.fromCelsius(200).roundToDouble();
+    final double lo = unit
+        .fromCelsius(ViewSettings.fixedLimitLow)
+        .roundToDouble();
+    final double hi = unit
+        .fromCelsius(ViewSettings.fixedLimitHigh)
+        .roundToDouble();
     String whole(double celsius) =>
         '${unit.fromCelsius(celsius).toStringAsFixed(0)} ${unit.symbol}';
     return _SliderRow(

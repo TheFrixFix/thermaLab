@@ -672,7 +672,7 @@ class _ViewerPageState extends State<ViewerPage> {
                 onPressed: ready || recording ? _release : null,
               ),
               _ToolButton(
-                icon: Icons.tune,
+                icon: Icons.settings,
                 label: 'Settings',
                 turns: iconTurns,
                 active: sheetOpen,
