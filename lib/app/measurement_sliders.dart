@@ -5,8 +5,8 @@ import '../t2s/t2s_frame.dart' show CameraFamily;
 import 'settings_sheet.dart';
 
 /// Emissivity, surroundings and air the temperatures are corrected for,
-/// for every camera, as items of the settings sheet's Measure tab:
-/// emissivity first, since it matters most, the rest folded away.
+/// for every camera: the items of the Corrections page in the settings
+/// sheet's Camera tab.
 List<Widget> measurementItems(ProbeController c) => <Widget>[
   Padding(
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -18,26 +18,19 @@ List<Widget> measurementItems(ProbeController c) => <Widget>[
       style: const TextStyle(fontSize: 12.5, color: Colors.white54),
     ),
   ),
-  _Tile(c, _sliders.first),
-  ExpansionTile(
-    title: const Text('Distance, surroundings and air'),
-    subtitle: Text(_summary(c)),
-    children: <Widget>[
-      for (final _Slider s in _sliders.skip(1)) _Tile(c, s),
-      ListTile(
-        title: const Text('Reset to defaults'),
-        leading: const Icon(Icons.restart_alt),
-        onTap: c.resetMeasurement,
-      ),
-    ],
+  for (final _Slider s in _sliders) _Tile(c, s),
+  ListTile(
+    title: const Text('Reset to defaults'),
+    leading: const Icon(Icons.restart_alt),
+    onTap: c.resetMeasurement,
   ),
 ];
 
-String _summary(ProbeController c) {
+/// One line for the Camera tab: emissivity and distance.
+String measurementSummary(ProbeController c) {
   final Map<MeasurementParam, double> v = c.measurementValues;
-  final TemperatureUnit u = c.temperatureUnit;
-  return '${v[MeasurementParam.distance]!.toStringAsFixed(2)} m, '
-      'reflected ${u.fromCelsius(v[MeasurementParam.reflectedTemp]!).toStringAsFixed(0)} ${u.symbol}';
+  return 'Emissivity ${v[MeasurementParam.emissivity]!.toStringAsFixed(2)}, '
+      'distance ${v[MeasurementParam.distance]!.toStringAsFixed(2)} m';
 }
 
 /// Slider for one value. A temperature ([format] null) is given in °C and
@@ -118,8 +111,10 @@ class _Tile extends StatelessWidget {
     final String Function(double) format =
         s.format ??
         (double v) => '${v.toStringAsFixed(0)} ${c.temperatureUnit.symbol}';
-    final double min = show(s.min).roundToDouble();
-    final double max = show(s.max).roundToDouble();
+    // Temperatures in whole steps of the shown unit; other ranges as given
+    // (rounding would move emissivity's lower end from 0.1 to 0).
+    final double min = temperature ? show(s.min).roundToDouble() : s.min;
+    final double max = temperature ? show(s.max).roundToDouble() : s.max;
     // Xtherm cameras store the distance in whole metres.
     final int divisions =
         temperature ||

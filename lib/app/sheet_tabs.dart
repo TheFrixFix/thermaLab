@@ -10,6 +10,7 @@ import '../overlay/visible_camera.dart';
 import '../probe/display_agc.dart' show ScaleSpeed;
 import '../probe/probe_controller.dart';
 import '../probe/probe_page.dart';
+import '../probe/view_settings.dart' show ViewSettings;
 import '../render/palette.dart';
 import '../render/scene_layout.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
@@ -21,38 +22,57 @@ const Color _gold = Color(0xFFD4A84B);
 const Color _control = Color(0xFF2A2A2E);
 const Color _controlLine = Color(0xFF3A3A40);
 
-/// The controls of one tab of the [SettingsSheet]. Every change applies at
-/// once and shows in the picture above.
+/// The app version, asked for once.
+final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
+
+/// The controls of one tab of the [SettingsSheet], or of the Corrections
+/// page inside the Camera tab. Every change applies at once and shows in
+/// the picture above. Rebuilds when settings change (the controller's
+/// stateTick, capture, CSV log, camera overlay), not for every frame.
 class SheetTabContent extends StatelessWidget {
   const SheetTabContent({
     super.key,
     required this.tab,
+    required this.corrections,
     required this.controller,
     required this.capture,
     required this.overlay,
+    required this.onCorrections,
     required this.onArrange,
   });
 
   final SheetTab tab;
+  final bool corrections;
   final ProbeController controller;
   final CaptureService capture;
   final OverlayEngine overlay;
+  final ValueChanged<bool> onCorrections;
   final VoidCallback onArrange;
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> items = switch (tab) {
-      SheetTab.look => _look(),
-      SheetTab.scale => _scale(),
-      SheetTab.measure => _measure(context),
-      SheetTab.record => _record(context),
-      SheetTab.live => _live(context),
-      SheetTab.more => _more(context),
-    };
-    return ListView(
-      key: PageStorageKey<SheetTab>(tab),
-      padding: const EdgeInsets.only(bottom: 24),
-      children: <Widget>[for (final Widget w in items) Peekable(child: w)],
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[
+        controller.stateTick,
+        capture,
+        capture.csv,
+        overlay.camera,
+      ]),
+      builder: (BuildContext context, _) {
+        final List<Widget> items = switch (tab) {
+          SheetTab.look => _look(),
+          SheetTab.scale => _scale(),
+          SheetTab.camera when corrections => _corrections(),
+          SheetTab.camera => _camera(context),
+          SheetTab.record => _record(context),
+          SheetTab.live => _live(context),
+          SheetTab.more => _more(context),
+        };
+        return ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: <Widget>[for (final Widget w in items) Peekable(child: w)],
+        );
+      },
     );
   }
 
@@ -68,7 +88,7 @@ class SheetTabContent extends StatelessWidget {
     return <Widget>[
       const _Sub('Palette'),
       _PaletteCards(c),
-      const _Sub('In the picture'),
+      const _Sub('Image elements'),
       _Pad(
         Wrap(
           spacing: 6,
@@ -114,9 +134,21 @@ class SheetTabContent extends StatelessWidget {
             foregroundColor: _gold,
             side: const BorderSide(color: _gold),
           ),
-          onPressed: c.image == null ? null : onArrange,
+          onPressed: c.streaming ? onArrange : null,
           icon: const Icon(Icons.open_with, size: 18),
           label: const Text('Move clock and scale'),
+        ),
+      ),
+      const _Sub('Temperature unit'),
+      _Pad(
+        _Seg<TemperatureUnit>(
+          values: <(TemperatureUnit, String)>[
+            for (final TemperatureUnit u in TemperatureUnit.values)
+              (u, u.symbol),
+          ],
+          selected: c.temperatureUnit,
+          onSelect: (TemperatureUnit v) =>
+              c.applySetting('temperatureUnit', v.name),
         ),
       ),
       const _Sub('Orientation'),
@@ -185,15 +217,13 @@ class SheetTabContent extends StatelessWidget {
 
   List<Widget> _scale() {
     final ProbeController c = controller;
-    final TemperatureUnit unit = c.temperatureUnit;
-    final double spanMax = unit.spanFromCelsius(20).roundToDouble();
     return <Widget>[
-      const _Sub('Colours follow'),
+      const _Sub('Range'),
       _Pad(
         _Seg<bool>(
           values: const <(bool, String)>[
-            (false, 'The scene'),
-            (true, 'A fixed range'),
+            (false, 'Auto range'),
+            (true, 'Fixed range'),
           ],
           selected: c.fixedScale,
           onSelect: (bool v) => c.applySetting('fixedScale', v),
@@ -202,24 +232,7 @@ class SheetTabContent extends StatelessWidget {
       if (c.fixedScale)
         _FixedRange(c)
       else ...<Widget>[
-        _SliderRow(
-          label: 'Minimum span',
-          value: unit.formatSpan(c.minSpan, digits: 0),
-          note:
-              'The scale never gets narrower than this, so evenly warm '
-              'scenes stay calm instead of showing sensor noise.',
-          slider: (BuildContext context) => Slider(
-            value: unit.spanFromCelsius(c.minSpan).clamp(0, spanMax),
-            min: 0,
-            max: spanMax,
-            divisions: spanMax.round(),
-            label: unit.formatSpan(c.minSpan, digits: 0),
-            onChangeStart: (_) => peekStart(context),
-            onChangeEnd: (_) => peekEnd(context),
-            onChanged: (double v) => c.setMinSpan(unit.spanToCelsius(v)),
-          ),
-        ),
-        const _Sub('Speed'),
+        const _Sub('Auto adjustment speed'),
         const _Note(
           'How quickly the colours adjust when something hotter or colder '
           'comes into view or leaves it.',
@@ -236,6 +249,7 @@ class SheetTabContent extends StatelessWidget {
           ),
         ),
       ],
+      const _Rule(),
       const _Sub('Scale style'),
       _Pad(
         _Seg<ScaleStyle>(
@@ -248,7 +262,7 @@ class SheetTabContent extends StatelessWidget {
         ),
       ),
       if (c.scaleStyle == ScaleStyle.simple) ...<Widget>[
-        const _Sub('Unit on the scale'),
+        const _Sub('Scale unit position'),
         _Pad(
           Wrap(
             spacing: 6,
@@ -271,18 +285,7 @@ class SheetTabContent extends StatelessWidget {
           ),
         ),
       ],
-      const _Sub('Unit'),
-      _Pad(
-        _Seg<TemperatureUnit>(
-          values: <(TemperatureUnit, String)>[
-            for (final TemperatureUnit u in TemperatureUnit.values)
-              (u, u.symbol),
-          ],
-          selected: unit,
-          onSelect: (TemperatureUnit v) =>
-              c.applySetting('temperatureUnit', v.name),
-        ),
-      ),
+      const _Rule(),
       const _Sub('Text update rate'),
       const _Note(
         'How many times per second the temperatures on the picture and the '
@@ -299,17 +302,37 @@ class SheetTabContent extends StatelessWidget {
           onSelect: c.setNumberRate,
         ),
       ),
+      // Rarely needed, so folded away at the end.
+      if (!c.fixedScale) _MinimumSpan(c),
     ];
   }
 
-  List<Widget> _measure(BuildContext context) {
+  List<Widget> _camera(BuildContext context) {
     final ProbeController c = controller;
+    final bool ready = c.streaming && c.measurementValues.isNotEmpty;
     return <Widget>[
-      const _Sub('Measurement'),
-      if (!c.streaming || c.measurementValues.isEmpty)
-        const _Note('Waiting for the camera')
-      else
-        ...measurementItems(c),
+      if (c.streaming)
+        ListTile(
+          leading: const Icon(Icons.videocam_outlined),
+          title: Text(c.cameraName),
+          subtitle: Text(
+            c.family == CameraFamily.tiny1c
+                ? 'Tiny1-C protocol, in-camera shutter correction'
+                : 'Xtherm protocol, hardware revision '
+                      '${c.settings.revision.name.toUpperCase()}',
+          ),
+        ),
+      ListTile(
+        leading: const Icon(Icons.tune),
+        title: const Text('Corrections'),
+        subtitle: Text(
+          ready
+              ? measurementSummary(c)
+              : 'Emissivity, distance, surroundings and air',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: ready ? () => onCorrections(true) : null,
+      ),
       const _Sub('Shutter and lens shading'),
       SwitchListTile(
         title: const Text('Automatic shutter'),
@@ -469,21 +492,29 @@ class SheetTabContent extends StatelessWidget {
     ];
   }
 
+  /// The Corrections page of the Camera tab, with a way back.
+  List<Widget> _corrections() {
+    final ProbeController c = controller;
+    return <Widget>[
+      ListTile(
+        leading: const Icon(Icons.arrow_back),
+        title: const Text(
+          'Corrections',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        onTap: () => onCorrections(false),
+      ),
+      if (!c.streaming || c.measurementValues.isEmpty)
+        const _Note('Waiting for the camera')
+      else
+        ...measurementItems(c),
+    ];
+  }
+
   List<Widget> _more(BuildContext context) {
     final ProbeController c = controller;
     final VisibleCamera camera = overlay.camera;
     return <Widget>[
-      if (c.streaming)
-        ListTile(
-          leading: const Icon(Icons.videocam_outlined),
-          title: Text(c.cameraName),
-          subtitle: Text(
-            c.family == CameraFamily.tiny1c
-                ? 'Tiny1-C protocol: the camera calibrates itself'
-                : 'Xtherm protocol, hardware revision '
-                      '${c.settings.revision.name.toUpperCase()}',
-          ),
-        ),
       ListTile(
         title: const Text('Diagnostics'),
         subtitle: const Text(
@@ -551,7 +582,7 @@ class SheetTabContent extends StatelessWidget {
           ),
       ],
       FutureBuilder<PackageInfo>(
-        future: PackageInfo.fromPlatform(),
+        future: _packageInfo,
         builder: (_, AsyncSnapshot<PackageInfo> info) {
           final String? version = info.data == null
               ? null
@@ -597,6 +628,61 @@ Future<void> measureLensShading(BuildContext context, ProbeController c) async {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Advanced, folded away: the smallest span of the automatic scale, with
+/// a reset to the default.
+class _MinimumSpan extends StatelessWidget {
+  const _MinimumSpan(this.c);
+
+  final ProbeController c;
+
+  @override
+  Widget build(BuildContext context) {
+    final TemperatureUnit unit = c.temperatureUnit;
+    final double spanMax = unit.spanFromCelsius(20).roundToDouble();
+    const double standard = ViewSettings.defaultMinSpan;
+    final String value = unit.formatSpan(c.minSpan, digits: 0);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: ExpansionTile(
+        title: const Text('Advanced'),
+        subtitle: Text('Minimum span $value'),
+        children: <Widget>[
+          _SliderRow(
+            label: 'Minimum span',
+            value: value,
+            note:
+                'The automatic scale never gets narrower than this, so evenly '
+                'warm scenes stay calm instead of showing sensor noise.',
+            slider: (BuildContext context) => Slider(
+              value: unit.spanFromCelsius(c.minSpan).clamp(0, spanMax),
+              min: 0,
+              max: spanMax,
+              divisions: spanMax.round(),
+              label: value,
+              onChangeStart: (_) => peekStart(context),
+              onChangeEnd: (_) => peekEnd(context),
+              onChanged: (double v) => c.setMinSpan(unit.spanToCelsius(v)),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 8),
+              child: TextButton.icon(
+                onPressed: (c.minSpan - standard).abs() < 0.01
+                    ? null
+                    : () => c.setMinSpan(standard),
+                icon: const Icon(Icons.restart_alt, size: 18),
+                label: Text('Reset to ${unit.formatSpan(standard, digits: 0)}'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -685,6 +771,17 @@ class _SliderRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A line between groups of sections.
+class _Rule extends StatelessWidget {
+  const _Rule();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(16, 18, 16, 0),
+    child: Divider(height: 1, thickness: 1, color: _controlLine),
+  );
 }
 
 /// Section heading.
@@ -808,7 +905,9 @@ class _Turns extends StatelessWidget {
   );
 }
 
-/// A bordered group with a title and a short explanation.
+/// A bordered group: title, controls, then a short explanation. The
+/// controls come first so they line up in cards side by side, whatever the
+/// length of the explanations.
 class _Card extends StatelessWidget {
   const _Card({
     required this.title,
@@ -835,13 +934,13 @@ class _Card extends StatelessWidget {
             title,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 8),
+          ...children,
+          const SizedBox(height: 6),
           Text(
             note,
             style: const TextStyle(fontSize: 11.5, color: Colors.white54),
           ),
-          const SizedBox(height: 8),
-          ...children,
         ],
       ),
     );

@@ -35,7 +35,7 @@ control to any browser in your Wi-Fi.
   shutter, take photos, record video and CSV, change display settings.
   Files are always saved on the phone.
 - **All settings in one sheet with live preview**: it floats over the lower part of the picture, which keeps its place and size, so every change shows at once. Show or hide clock, scale and each marker, move clock and scale on the full-size picture, rotate and mirror the image, turn only the clock, scale and labels for landscape use, choose the palette, the label outline and a detailed or simple scale
-- Fixed or automatic scale with a minimum span (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum span is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under *Adjust › Scale*, *Speed* makes it calmer or faster
+- Fixed or automatic scale with a minimum span (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum span is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under *Adjust › Scale*, *Auto adjustment speed* makes it calmer or faster
 - **Temperatures in °C, °F or K** everywhere: image, scale, photos,
   videos, browser view, CSV log
 
@@ -100,14 +100,14 @@ In the picture:
 
 ### Settings sheet
 
-**Adjust** opens all settings in one sheet. It floats over the lower part of the picture and stops above the release button, so the picture does not move and you can still take photos, switch between PHOTO and VIDEO and turn the microphone on or off. Every change shows in the picture at once. While you drag a slider, the rest of the sheet turns transparent so you see its effect on the whole picture. Drag the handle up for a taller sheet; tap the picture, the cross or **Adjust** again, or use Back, to close it.
+**Adjust** opens all settings in one sheet. It floats over the lower part of the picture and stops above the release button, so the picture does not move and you can still take photos, switch between PHOTO and VIDEO and turn the microphone on or off. Every change shows in the picture at once. While you drag a slider, the rest of the sheet turns transparent so you see its effect on the whole picture. Drag the handle or the tab row to resize it: the sheet follows your finger and settles at half or full height, or closes when pulled down. Tap the picture, the cross or **Adjust** again, or use Back, to close it.
 
-- **Look**: colour palette; clock, scale, centre, hottest and coldest marker on or off; *Move clock and scale*; orientation; label outline (shadow, normal or thick)
-- **Scale**: colours follow the scene or a fixed range; minimum span and speed of the automatic scale; *Detailed* scale (five labelled temperatures on a dark plate) or *Simple* (only the bar with its limits in large labels), and for the simple one where the unit goes; temperature unit (°C, °F or K); how often the numbers on the picture update
-- **Measure**: emissivity, and folded below it distance, reflected and air temperature and humidity, which the temperatures are corrected for, with a reset to the defaults (emissivity 0.95, 1 m, 20 °C, 50 %). Xtherm cameras save the values themselves (distance in whole metres); for P2 Pro and TC001 the app keeps them. Also automatic shutter, lens shading correction and *Measure lens shading*
+- **Look**: colour palette; image elements (clock, scale, centre, hottest and coldest marker) on or off; *Move clock and scale*; temperature unit (°C, °F or K); orientation; label outline (shadow, normal or thick)
+- **Scale**: auto range, which follows the scene, or fixed range; auto adjustment speed; *Detailed* scale (five labelled temperatures on a dark plate) or *Simple* (only the bar with its limits in large labels), and for the simple one where the unit goes; how often the numbers on the picture update; under *Advanced*, the automatic scale's minimum span, with a reset to 5 °C
+- **Camera**: the camera and its protocol; *Corrections*, a page with emissivity, distance, reflected and air temperature and humidity, which the temperatures are corrected for, with a reset to the defaults (emissivity 0.95, 1 m, 20 °C, 50 %). Xtherm cameras save the values themselves (distance in whole metres); for P2 Pro and TC001 the app keeps them. Also automatic shutter, lens shading correction and *Measure lens shading*
 - **Record**: record sound (same setting as the microphone button next to VIDEO), CSV temperature log and its interval
 - **Live**: live view in the browser on or off, its address, remote control, frame rate
-- **More**: camera and protocol, *Diagnostics* (raw sensor data, model options, manual calibration against a known temperature, log and raw frame export), *About* (app version, build number in brackets, and licence)
+- **More**: *Diagnostics* (raw sensor data, model options, manual calibration against a known temperature, log and raw frame export), *About* (app version, build number in brackets, and licence)
 
 The temperature unit also applies to the browser view, the CSV log and the known temperature in *Diagnostics*; it can be switched from the browser too.
 
@@ -200,7 +200,7 @@ centre (typically 2–3 °C). To correct this once per camera:
 1. Point the camera at a surface that has the same temperature everywhere: a
    plain wall, a closed door, or a sheet of paper a few centimetres in front of
    the lens (blurry is fine).
-2. *Adjust › Measure › Measure lens shading*, hold still for about three seconds.
+2. *Adjust › Camera › Measure lens shading*, hold still for about three seconds.
 
 The centre readings stay as they are; the rest of the image is evened out to
 match. The size of the effect depends a little on how warm the camera is

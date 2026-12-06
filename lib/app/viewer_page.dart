@@ -54,6 +54,19 @@ class _ViewerPageState extends State<ViewerPage> {
   SheetTab _tab = SheetTab.look;
   SheetSize _sheet = SheetSize.closed;
 
+  /// The Corrections page of the Camera tab is open.
+  bool _corrections = false;
+
+  /// Toolbar icon turns, counted on so a change of display orientation
+  /// turns them the short way (270° to 0° is a quarter turn forward).
+  int _iconQuarters = 0;
+
+  double _iconTurns() {
+    final int step = (c.viewTurns - _iconQuarters) % 4;
+    _iconQuarters += step == 3 ? -1 : step;
+    return _iconQuarters / 4;
+  }
+
   /// Arranging the clock and scale on the full-size picture; the layout
   /// from before, for Cancel.
   bool _arranging = false;
@@ -233,6 +246,24 @@ class _ViewerPageState extends State<ViewerPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Built here, outside the builder below that runs for every camera
+    // frame, so the same widget is reused and the sheet rebuilds only on
+    // its own changes.
+    final Widget sheet = SettingsSheet(
+      controller: c,
+      capture: capture,
+      overlay: widget.overlay,
+      tab: _tab,
+      size: _sheet,
+      corrections: _corrections,
+      onTab: (SheetTab t) => setState(() {
+        _tab = t;
+        _corrections = false;
+      }),
+      onSize: (SheetSize v) => setState(() => _sheet = v),
+      onCorrections: (bool v) => setState(() => _corrections = v),
+      onArrange: _startArranging,
+    );
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[
         c,
@@ -241,12 +272,15 @@ class _ViewerPageState extends State<ViewerPage> {
         camera,
       ]),
       builder: (BuildContext context, _) => PopScope(
-        // Back closes the sheet or cancels arranging before leaving.
+        // Back cancels arranging, leaves Corrections or closes the sheet
+        // before leaving the app.
         canPop: !_arranging && _sheet == SheetSize.closed,
         onPopInvokedWithResult: (bool didPop, _) {
           if (didPop) return;
           if (_arranging) {
             _endArranging(keep: false);
+          } else if (_corrections) {
+            setState(() => _corrections = false);
           } else {
             _closeSheet();
           }
@@ -266,20 +300,7 @@ class _ViewerPageState extends State<ViewerPage> {
                     child: Stack(
                       children: <Widget>[
                         Positioned.fill(child: Center(child: _sceneArea())),
-                        if (!_arranging)
-                          Positioned.fill(
-                            child: SettingsSheet(
-                              controller: c,
-                              capture: capture,
-                              overlay: widget.overlay,
-                              tab: _tab,
-                              size: _sheet,
-                              onTab: (SheetTab t) => setState(() => _tab = t),
-                              onSize: (SheetSize v) =>
-                                  setState(() => _sheet = v),
-                              onArrange: _startArranging,
-                            ),
-                          ),
+                        if (!_arranging) Positioned.fill(child: sheet),
                       ],
                     ),
                   ),
@@ -537,7 +558,7 @@ class _ViewerPageState extends State<ViewerPage> {
     final Duration d = capture.recordingDuration;
     const Color gold = Color(0xFFD4A84B);
     // Icons turn with the display orientation, like the clock and scale.
-    final double iconTurns = c.viewTurns % 4 / 4;
+    final double iconTurns = _iconTurns();
     final bool sheetOpen = _sheet != SheetSize.closed;
 
     Widget modeLabel(String text, bool video) {

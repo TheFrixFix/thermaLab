@@ -16,7 +16,7 @@ const Color _line = Color(0xFF333338);
 enum SheetTab {
   look('Look', Icons.palette_outlined),
   scale('Scale', Icons.thermostat),
-  measure('Measure', Icons.straighten),
+  camera('Camera', Icons.photo_camera_outlined),
   record('Record', Icons.show_chart),
   live('Live', Icons.wifi_tethering),
   more('More', Icons.more_horiz);
@@ -33,8 +33,12 @@ enum SheetSize { closed, normal, tall }
 /// Every setting in one tabbed sheet. It floats over the lower part of the
 /// picture and stops above the toolbar, so the picture keeps its place and
 /// size while settings change, and the release button, PHOTO / VIDEO and
-/// the mic stay usable. The viewer owns which tab is shown and how far the
-/// sheet is open, so tapping the picture or the Adjust button can close it.
+/// the mic stay usable.
+///
+/// The viewer owns the tab, the size and whether the Corrections page is
+/// open, so tapping the picture, Adjust or Back can change them. The sheet
+/// rebuilds only when settings change, not for every camera frame, and
+/// builds no content at all while closed.
 class SettingsSheet extends StatefulWidget {
   const SettingsSheet({
     super.key,
@@ -43,8 +47,10 @@ class SettingsSheet extends StatefulWidget {
     required this.overlay,
     required this.tab,
     required this.size,
+    required this.corrections,
     required this.onTab,
     required this.onSize,
+    required this.onCorrections,
     required this.onArrange,
   });
 
@@ -53,8 +59,12 @@ class SettingsSheet extends StatefulWidget {
   final OverlayEngine overlay;
   final SheetTab tab;
   final SheetSize size;
+
+  /// The Corrections page of the Camera tab is shown.
+  final bool corrections;
   final ValueChanged<SheetTab> onTab;
   final ValueChanged<SheetSize> onSize;
+  final ValueChanged<bool> onCorrections;
 
   /// Starts arranging the clock and scale on the full-size picture.
   final VoidCallback onArrange;
@@ -66,7 +76,34 @@ class SettingsSheet extends StatefulWidget {
 class _SettingsSheetState extends State<SettingsSheet> {
   /// The item whose slider is being dragged, see [Peekable].
   final ValueNotifier<Object?> _peek = ValueNotifier<Object?>(null);
-  double _dragDy = 0;
+
+  /// Height while the sheet follows a finger on its header, and while it
+  /// slides away after being dragged closed; null otherwise.
+  double? _dragHeight;
+
+  /// Content is built while open and during the closing slide only.
+  bool _built = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _built = widget.size != SheetSize.closed;
+  }
+
+  @override
+  void didUpdateWidget(SettingsSheet old) {
+    super.didUpdateWidget(old);
+    if (widget.size != SheetSize.closed) {
+      _built = true;
+      if (old.size == SheetSize.closed) _dragHeight = null;
+    }
+    // A slider removed mid-drag never ends its peek.
+    if (widget.tab != old.tab ||
+        widget.size != old.size ||
+        widget.corrections != old.corrections) {
+      _peek.value = null;
+    }
+  }
 
   @override
   void dispose() {
@@ -74,17 +111,29 @@ class _SettingsSheetState extends State<SettingsSheet> {
     super.dispose();
   }
 
-  void _dragEnd(DragEndDetails d) {
-    final double v = d.primaryVelocity ?? 0;
-    final SheetSize size = widget.size;
-    if (_dragDy < -24 || v < -300) {
-      widget.onSize(SheetSize.tall);
-    } else if (_dragDy > 24 || v > 300) {
-      widget.onSize(
-        size == SheetSize.tall ? SheetSize.normal : SheetSize.closed,
-      );
+  /// Snaps to the nearest size when the finger lifts, or follows a fling.
+  void _dragEnd(double velocity, double normal, double tall) {
+    final double h = _dragHeight ?? normal;
+    SheetSize target;
+    if (velocity < -500) {
+      target = h < normal ? SheetSize.normal : SheetSize.tall;
+    } else if (velocity > 500) {
+      target = h > normal ? SheetSize.normal : SheetSize.closed;
+    } else {
+      final List<(SheetSize, double)> stops = <(SheetSize, double)>[
+        (SheetSize.closed, 0),
+        (SheetSize.normal, normal),
+        (SheetSize.tall, tall),
+      ];
+      target = stops
+          .reduce((a, b) => (a.$2 - h).abs() <= (b.$2 - h).abs() ? a : b)
+          .$1;
     }
-    _dragDy = 0;
+    setState(() {
+      // Dragged closed: slide away from where the finger left it.
+      if (target != SheetSize.closed) _dragHeight = null;
+    });
+    widget.onSize(target);
   }
 
   @override
@@ -97,26 +146,41 @@ class _SettingsSheetState extends State<SettingsSheet> {
         );
         final double tall = math.max(normal, box.maxHeight - 48);
         final bool open = widget.size != SheetSize.closed;
+        final bool dragging = _dragHeight != null && open;
+        final double height =
+            _dragHeight ?? (widget.size == SheetSize.tall ? tall : normal);
         return Align(
           alignment: Alignment.bottomCenter,
           child: IgnorePointer(
             ignoring: !open,
             child: AnimatedSlide(
               offset: open ? Offset.zero : const Offset(0, 1.05),
-              duration: const Duration(milliseconds: 250),
+              duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
+              onEnd: () {
+                if (widget.size == SheetSize.closed) {
+                  setState(() {
+                    _built = false;
+                    _dragHeight = null;
+                  });
+                }
+              },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
+                duration: dragging
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
-                height: widget.size == SheetSize.tall ? tall : normal,
-                child: _PeekScope(
-                  notifier: _peek,
-                  child: ValueListenableBuilder<Object?>(
-                    valueListenable: _peek,
-                    builder: (BuildContext context, Object? peeking, _) =>
-                        _frame(peeking != null),
-                  ),
-                ),
+                height: height,
+                child: !_built
+                    ? null
+                    : _PeekScope(
+                        notifier: _peek,
+                        child: ValueListenableBuilder<Object?>(
+                          valueListenable: _peek,
+                          builder: (BuildContext context, Object? p, _) =>
+                              _frame(p != null, normal, tall),
+                        ),
+                      ),
               ),
             ),
           ),
@@ -125,7 +189,75 @@ class _SettingsSheetState extends State<SettingsSheet> {
     );
   }
 
-  Widget _frame(bool peeking) {
+  Widget _frame(bool peeking, double normal, double tall) {
+    // Handle and tab row both resize the sheet; it follows the finger.
+    final Widget header = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: (_) => setState(
+        () => _dragHeight = widget.size == SheetSize.tall ? tall : normal,
+      ),
+      onVerticalDragUpdate: (DragUpdateDetails d) => setState(
+        () =>
+            _dragHeight = ((_dragHeight ?? normal) - d.delta.dy).clamp(0, tall),
+      ),
+      onVerticalDragEnd: (DragEndDetails d) =>
+          _dragEnd(d.primaryVelocity ?? 0, normal, tall),
+      onVerticalDragCancel: () => setState(() => _dragHeight = null),
+      child: Column(
+        children: <Widget>[
+          Stack(
+            children: <Widget>[
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => widget.onSize(
+                  widget.size == SheetSize.tall
+                      ? SheetSize.normal
+                      : SheetSize.tall,
+                ),
+                child: SizedBox(
+                  height: 26,
+                  child: Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white38,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 4,
+                top: 0,
+                child: IconButton(
+                  tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 20,
+                  color: Colors.white54,
+                  onPressed: () => widget.onSize(SheetSize.closed),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: _line)),
+            ),
+            child: Row(
+              children: <Widget>[
+                for (final SheetTab t in SheetTab.values)
+                  Expanded(child: _tabButton(t)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       decoration: BoxDecoration(
@@ -135,74 +267,28 @@ class _SettingsSheetState extends State<SettingsSheet> {
           top: BorderSide(color: peeking ? Colors.transparent : _line),
         ),
       ),
+      // Clips the content while the sheet is dragged very low.
+      clipBehavior: Clip.hardEdge,
       child: Column(
         children: <Widget>[
-          AnimatedOpacity(
-            opacity: peeking ? 0 : 1,
-            duration: const Duration(milliseconds: 150),
-            child: Column(
-              children: <Widget>[
-                Stack(
-                  children: <Widget>[
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => widget.onSize(
-                        widget.size == SheetSize.tall
-                            ? SheetSize.normal
-                            : SheetSize.tall,
-                      ),
-                      onVerticalDragUpdate: (DragUpdateDetails d) =>
-                          _dragDy += d.delta.dy,
-                      onVerticalDragEnd: _dragEnd,
-                      child: SizedBox(
-                        height: 24,
-                        child: Center(
-                          child: Container(
-                            width: 38,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.white38,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 4,
-                      top: 0,
-                      child: IconButton(
-                        tooltip: 'Close',
-                        visualDensity: VisualDensity.compact,
-                        iconSize: 20,
-                        color: Colors.white54,
-                        onPressed: () => widget.onSize(SheetSize.closed),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: const BoxDecoration(
-                    border: Border(bottom: BorderSide(color: _line)),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      for (final SheetTab t in SheetTab.values)
-                        Expanded(child: _tabButton(t)),
-                    ],
-                  ),
-                ),
-              ],
+          // Faded out while peeking, and not touchable then either.
+          IgnorePointer(
+            ignoring: peeking,
+            child: AnimatedOpacity(
+              opacity: peeking ? 0 : 1,
+              duration: const Duration(milliseconds: 150),
+              child: header,
             ),
           ),
           Expanded(
             child: SheetTabContent(
+              key: ValueKey<(SheetTab, bool)>((widget.tab, widget.corrections)),
               tab: widget.tab,
+              corrections: widget.corrections,
               controller: widget.controller,
               capture: widget.capture,
               overlay: widget.overlay,
+              onCorrections: widget.onCorrections,
               onArrange: widget.onArrange,
             ),
           ),
@@ -261,7 +347,7 @@ class _PeekItem extends InheritedWidget {
 }
 
 /// One item of a sheet tab that stays visible while its own slider is
-/// dragged and fades out while another one is.
+/// dragged and fades out, untouchable, while another one is.
 class Peekable extends StatefulWidget {
   const Peekable({super.key, required this.child});
 
@@ -273,29 +359,38 @@ class Peekable extends StatefulWidget {
 
 class _PeekableState extends State<Peekable> {
   final Object _token = Object();
+  ValueNotifier<Object?>? _scope;
+
+  @override
+  void dispose() {
+    // Removed while its slider was dragged: end the peek.
+    if (identical(_scope?.value, _token)) _scope?.value = null;
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final Object? active = context
-        .dependOnInheritedWidgetOfExactType<_PeekScope>()
-        ?.notifier
-        ?.value;
+    _scope = context.dependOnInheritedWidgetOfExactType<_PeekScope>()?.notifier;
+    final Object? active = _scope?.value;
     final bool shown = active == null || identical(active, _token);
     return _PeekItem(
       token: _token,
-      child: AnimatedOpacity(
-        opacity: shown ? 1 : 0,
-        duration: const Duration(milliseconds: 150),
-        child: AnimatedContainer(
+      child: IgnorePointer(
+        ignoring: !shown,
+        child: AnimatedOpacity(
+          opacity: shown ? 1 : 0,
           duration: const Duration(milliseconds: 150),
-          margin: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: active != null && shown
-                ? const Color(0xD9000000)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: active != null && shown
+                  ? const Color(0xD9000000)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: widget.child,
           ),
-          child: widget.child,
         ),
       ),
     );
