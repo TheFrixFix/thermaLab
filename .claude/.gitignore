@@ -1,0 +1,15 @@
+# Personal settings, never shared
+settings.local.json
+CLAUDE.local.md
+
+# Claude Code runtime state
+scheduled_tasks.lock
+scheduled_tasks.json
+routines/.state/
+worktrees/
+checkpoints/
+mailbox/
+agent-registry.json
+agent-memory-local/
+first-run
+assistant-daemon-state.json
