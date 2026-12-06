@@ -137,6 +137,45 @@ void main() {
       expect(p.spotTemps.keys, <int>[7]);
       expect(p.spotTemps[7], closeTo(20.25, 1e-6)); // clamped 3x3 at the corner
     });
+
+    test('a moved spot prints its new reading at once', () {
+      // Left half 20 °C, right half 60 °C; one number per second.
+      double now = 0;
+      final FrameProcessor p = FrameProcessor(clock: () => now);
+      void frame((int, int) at) {
+        now += dt;
+        p.process(
+          tinyFrame(16, 8, (int x, int y) => linearCountFor(x < 8 ? 20 : 60)),
+          settings: v1,
+          correction: null,
+          anchorToModel: true,
+          flatField: null,
+          flatFieldEnabled: false,
+          point: null,
+          displaySource: DisplaySource.temperature,
+          scale: (
+            fixedScale: false,
+            fixedMin: autoScale.fixedMin,
+            fixedMax: autoScale.fixedMax,
+            minSpan: 0,
+          ),
+          agc: const AgcParams(readoutRate: 1),
+          spots: <int, (int, int)>{7: at},
+        );
+      }
+
+      for (int i = 0; i < 10; i++) {
+        frame((2, 4));
+      }
+      expect(p.printedSpots[7], closeTo(20, 0.1));
+      frame((13, 4));
+      expect(p.printedSpots[7], closeTo(60, 0.1));
+      // And it doesn't average the old spot in at the next change.
+      for (int i = 0; i < 30; i++) {
+        frame((13, 4));
+      }
+      expect(p.printedSpots[7], closeTo(60, 0.1));
+    });
   });
 
   group('PrintedNumbers', () {
