@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../capture/capture_service.dart';
@@ -317,10 +318,19 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
             ),
-            const AboutListTile(
-              applicationName: 'thermaLab',
-              applicationLegalese: 'GNU General Public License v3.0',
-              child: Text('About'),
+            FutureBuilder<PackageInfo>(
+              future: PackageInfo.fromPlatform(),
+              builder: (_, AsyncSnapshot<PackageInfo> info) {
+                final String? version = info.data == null
+                    ? null
+                    : '${info.data!.version} (${info.data!.buildNumber})';
+                return AboutListTile(
+                  applicationName: 'thermaLab',
+                  applicationVersion: version,
+                  applicationLegalese: 'GNU General Public License v3.0',
+                  child: Text(version == null ? 'About' : 'About · $version'),
+                );
+              },
             ),
           ],
         ),

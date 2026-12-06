@@ -16,6 +16,10 @@ While working: `flutter analyze` and `flutter test` (fast). Analyze must add no 
 
 Pull requests are squash-merged: each becomes one commit on main, titled with the PR title, so write the title as a summary of the whole change. Start every change on a new branch from an up-to-date main and never reuse a merged branch; GitHub deletes it after the merge. A PR stacked on another needs a rebase onto main once the lower one is merged (git rebase --onto origin/main OLD_BASE).
 
+## Versioning
+
+Never change the version line in `pubspec.yaml` on a feature branch. When a change is about to be merged into main (writing the PR, or the user asks to merge), say whether it calls for a release and which number goes up, by the rules in `docs/development.md`, and suggest the next version including the build number. Read the current version from `pubspec.yaml` and the latest tag (git describe --tags --abbrev=0), and count the changes merged since that tag. Only suggest; the release itself is a separate step the user starts.
+
 ## Keep the docs current
 
 After finishing a feature or change, update the docs in the same commit:

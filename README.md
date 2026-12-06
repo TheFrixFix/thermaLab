@@ -56,8 +56,7 @@ the shape of the video stream it offers.
 | Other Xtherm cameras: T2S+ V1, T2L, T3S, T3Pro, HT-301 (256, 384 or 640 px wide) | various | Xtherm | detected by stream size, untested |
 | Other Tiny1-C modules (picture and temperatures in one double-height stream) | various | Tiny1-C | detected by stream size, untested |
 
-Reports from owners of the untested cameras are very welcome: *Settings →
-Diagnostics → Export* produces a file with everything needed.
+Reports from owners of the untested cameras are very welcome: *Settings → Diagnostics → Export* produces a file with everything needed, including the app version.
 
 Any Android phone with USB-C host support and Android 7.0 or newer should do.
 Development and testing happened on a Xiaomi phone with Android 16.
@@ -216,6 +215,7 @@ preview line shows the resulting name. The **?** button lists all placeholders:
 - **Live stream**: stream on/off, remote control, frame rate, address
 - **Advanced → Diagnostics**: raw sensor data, model options, manual
   calibration against a known temperature, log and raw frame export
+- **Advanced → About**: app version (build number in brackets) and licence
 
 ### Lens shading correction
 
@@ -253,7 +253,7 @@ compared to the scene, so very hot or cold scenes are corrected approximately.
 
 - [Architecture](docs/architecture.md): code layout, data flow, where to
   change things
-- [Development](docs/development.md): building, release signing, debugging
+- [Development](docs/development.md): building, release signing, versioning and releases, debugging
   on the phone
 - [How the cameras work](docs/cameras.md): frame formats, commands,
   temperature model
