@@ -219,15 +219,19 @@ class _Printed {
   int count = 0;
 }
 
-/// Hottest and coldest 3x3 mean of [counts]: the mean count of the best
-/// window and the hottest (coldest) pixel inside it, so a marker lands on
-/// a lone hot pixel rather than next to it. Edge pixels use clamped
-/// neighbours like `spotCount`.
-({int maxIndex, int maxCount, int minIndex, int minCount}) boxExtremes(
-  List<int> counts,
-  int w,
-  int h,
-) {
+/// Hottest and coldest 3x3 mean of [counts]: the centre and mean count of
+/// the best window, and the hottest (coldest) pixel inside it, so a marker
+/// lands on a lone hot pixel rather than next to it. Edge pixels use
+/// clamped neighbours like `spotCount`.
+({
+  int maxIndex,
+  int maxCentre,
+  int maxCount,
+  int minIndex,
+  int minCentre,
+  int minCount,
+})
+boxExtremes(List<int> counts, int w, int h) {
   // Horizontal 3-sums, then vertical.
   final List<int> rows = List<int>.filled(w * h, 0);
   for (int y = 0; y < h; y++) {
@@ -275,8 +279,10 @@ class _Printed {
 
   return (
     maxIndex: pick(maxI, true),
+    maxCentre: maxI,
     maxCount: maxSum ~/ 9,
     minIndex: pick(minI, false),
+    minCentre: minI,
     minCount: minSum ~/ 9,
   );
 }
