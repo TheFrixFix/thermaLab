@@ -176,6 +176,37 @@ void main() {
       }
       expect(p.printedSpots[7], closeTo(60, 0.1));
     });
+
+    test('switching from a fixed scale to auto prints the scale at once', () {
+      // 16x8 ramp, auto scale 19.95..26.35 °C. The fixed one lies within
+      // the catch-up error (5 % of the span) of it, so only a fresh entry
+      // shows the auto scale at once.
+      double now = 0;
+      final FrameProcessor p = FrameProcessor(clock: () => now);
+      void frame({required bool fixed}) {
+        now += dt;
+        p.process(
+          tinyFrame(16, 8, (int x, int y) => 1200 + y * 16 + x),
+          settings: v1,
+          correction: null,
+          anchorToModel: true,
+          flatField: null,
+          flatFieldEnabled: false,
+          point: null,
+          displaySource: DisplaySource.temperature,
+          scale: (fixedScale: fixed, fixedMin: 20, fixedMax: 26.2, minSpan: 0),
+          agc: const AgcParams(scaleRate: 1),
+        );
+      }
+
+      for (int i = 0; i < 5; i++) {
+        frame(fixed: true);
+      }
+      expect((p.printedScaleLow, p.printedScaleHigh), (20.0, 26.2));
+      frame(fixed: false);
+      expect(p.printedScaleLow, closeTo(19.95, 1e-4));
+      expect(p.printedScaleHigh, closeTo(26.35, 1e-4));
+    });
   });
 
   group('PrintedNumbers', () {
