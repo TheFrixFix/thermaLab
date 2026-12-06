@@ -311,7 +311,7 @@ class SettingsPage extends StatelessWidget {
               enabled: !c.fixedScale,
               title: const Text('Colour scale speed'),
               subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   const Text(
                     'How quickly the colours adjust when something hotter '
@@ -345,7 +345,7 @@ class SettingsPage extends StatelessWidget {
             ListTile(
               title: const Text('Text update rate'),
               subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   const Text(
                     'How many times per second the temperatures on the '
