@@ -1,6 +1,6 @@
 # Settings UI prototypes
 
-Throwaway HTML mock-ups of ways to show settings in thermaLab. Round 1 compared eight different approaches; round 2 refines the favourite, one bottom sheet (option 1), in five variants. Not part of the app build. Each concept is one HTML page; they share a fake live thermal picture and a list of every setting the app has (including the Tiny1-C and display AGC branches).
+Throwaway HTML mock-ups of ways to show settings in thermaLab. Round 1 compared eight different approaches; round 2 refines the favourite, one bottom sheet (option 1), in six variants. The chosen design is 1f; see `CONCLUSIONS.md`. Not part of the app build. Each concept is one HTML page; they share a fake live thermal picture and a list of every setting the app has (including the Tiny1-C and display AGC branches).
 
 ## Run
 
