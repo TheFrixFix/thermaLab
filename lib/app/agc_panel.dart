@@ -11,8 +11,9 @@ import '../t2s/t2s_frame.dart' show CameraFamily;
 
 // Temporary development panel: the parameters of the chosen display AGC
 // (linear colour scale on the extremes, minimum span placed low, smoothing,
-// readout filter) with a reset to the defaults, live numbers
-// to compare with the camera's own gain control, and the recorders.
+// how often the printed numbers change) with a reset to the defaults,
+// live numbers to compare with the camera's own gain control, and the
+// recorders.
 // Remove with AgcLab.
 
 /// Opens the tuning panel over the lower part of the screen; the image
@@ -172,22 +173,22 @@ class _AgcPanel extends StatelessWidget {
           (double v) => set(p.copyWith(deadband: v)),
         ),
         const Divider(),
-        _heading(context, 'Readouts (hottest, coldest, centre, points)'),
+        _heading(context, 'Printed numbers'),
         _Param(
-          'Cutoff while steady',
-          p.minCutoff,
-          0.05,
-          3,
-          (double v) => '${v.toStringAsFixed(2)} Hz',
-          (double v) => set(p.copyWith(minCutoff: v)),
+          'Readouts (hottest, coldest, centre, points)',
+          p.readoutRate,
+          0.5,
+          25,
+          (double v) => '${v.toStringAsFixed(1)} per s',
+          (double v) => set(p.copyWith(readoutRate: v)),
         ),
         _Param(
-          'Speed response (beta)',
-          p.beta,
-          0,
-          2,
-          (double v) => v.toStringAsFixed(2),
-          (double v) => set(p.copyWith(beta: v)),
+          'Colour bar',
+          p.scaleRate,
+          0.5,
+          25,
+          (double v) => '${v.toStringAsFixed(1)} per s',
+          (double v) => set(p.copyWith(scaleRate: v)),
         ),
       ],
     );
@@ -248,7 +249,7 @@ class _LiveNumbers extends StatelessWidget {
     final NativeAgcSample? n = c.lab.native;
     final List<String> lines = <String>[
       'Scale        ${f(c.scaleLow)} … ${f(c.scaleHigh)}',
-      if (s != null) 'Readout      ${f(s.minTemp)} … ${f(s.maxTemp)}',
+      if (s != null) 'Readout      ${f(c.printedMin)} … ${f(c.printedMax)}',
       if (n != null) ...<String>[
         'Camera dark/bright  ${f(n.tempAtDark)} … ${f(n.tempAtBright)}',
         'Camera linear fit   ${f(n.fitLow)} … ${f(n.fitHigh)}'

@@ -251,9 +251,20 @@ class ProbeController extends ChangeNotifier {
   /// Temperature of the 3x3 neighbourhood around a sensor pixel.
   double? temperatureAt(int x, int y) => _processor.temperatureAt(frame, x, y);
 
-  /// Calmed reading of a measurement point, as shown on screen.
+  /// The coldest, hottest and centre readings as printed on screen: they
+  /// change a few times per second, to the mean of the frames in between.
+  double get printedMin => _processor.printedMin;
+  double get printedMax => _processor.printedMax;
+  double get printedCentre => _processor.printedCentre;
+
+  /// The colour bar's ends as printed: they change a few times per second,
+  /// while the picture follows the scale every frame.
+  (double, double) get printedScale =>
+      (_processor.printedScaleLow, _processor.printedScaleHigh);
+
+  /// Reading of a measurement point as printed on screen.
   double? pointTemperature(MeasurePoint p) =>
-      _processor.spotTemps[p.id] ?? temperatureAt(p.x, p.y);
+      _processor.printedSpots[p.id] ?? temperatureAt(p.x, p.y);
 
   /// Per-pixel temperatures of the latest frame in 1/50 °C (sensor
   /// orientation), -32768 where the model has no value. Used by the web
@@ -532,8 +543,7 @@ class ProbeController extends ChangeNotifier {
   /// Temporary: compares the camera's own picture with the app's scale
   /// for the tuning panel and the step-test recording.
   void _measureNative(T2sFrame f) {
-    if (!lab.measuring) return;
-    final FrameStats s = stats!;
+    if (!lab.measuring || stats == null) return;
     lab.native = family == CameraFamily.tiny1c
         ? measureNativeAgc(
             f.rawBytes,
@@ -546,8 +556,8 @@ class ProbeController extends ChangeNotifier {
     lab.recorder.add(
       scaleLow: scaleLow,
       scaleHigh: scaleHigh,
-      readMin: s.minTemp,
-      readMax: s.maxTemp,
+      readMin: printedMin,
+      readMax: printedMax,
       rawMin: _processor.rawMinTemp,
       rawMax: _processor.rawMaxTemp,
       native: lab.native,
@@ -559,9 +569,9 @@ class ProbeController extends ChangeNotifier {
           temps: temperatureGrid()!,
           scaleLow: scaleLow,
           scaleHigh: scaleHigh,
-          readMin: s.minTemp,
-          readMax: s.maxTemp,
-          readCentre: s.centerTemp,
+          readMin: printedMin,
+          readMax: printedMax,
+          readCentre: printedCentre,
           hot: hotMarker,
           cold: coldMarker,
           showsCameraPicture: lab.showNativePicture,

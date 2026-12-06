@@ -1,18 +1,19 @@
 import 'dart:math' as math;
 
 /// The parameters of the display AGC: the automatic colour scale, linear
-/// between the hottest and coldest 3x3 mean, and the readout filter. Times in seconds and temperatures in °C, so the
+/// between the hottest and coldest 3x3 mean, and how often the printed
+/// numbers change. Times in seconds and temperatures in °C, so the
 /// behaviour does not depend on the frame rate. The minimum span is the
 /// user's display setting and not part of these.
 class AgcParams {
   const AgcParams({
     this.headroom = 0.3,
-    this.spanBelow = 0.2,
-    this.tauGrow = 0.3,
+    this.spanBelow = 0.1,
+    this.tauGrow = 0.1,
     this.tauShrink = 0.9,
     this.deadband = 0.3,
-    this.minCutoff = 0.4,
-    this.beta = 0.3,
+    this.readoutRate = 2,
+    this.scaleRate = 2,
   });
 
   /// Room beyond the hottest and coldest reading, in °C, so they stay on
@@ -34,11 +35,14 @@ class AgcParams {
   /// settles on the target. Stops the scale from breathing with noise.
   final double deadband;
 
-  /// Readouts, one-euro filter: smoothing cutoff in Hz while steady.
-  final double minCutoff;
+  /// Printed readouts (hottest, coldest, centre, points) change at most
+  /// this many times per second, each time to the mean of the frames
+  /// since the last change, so they stay readable and calm.
+  final double readoutRate;
 
-  /// Readouts, one-euro filter: how much the cutoff rises per °C/s.
-  final double beta;
+  /// The colour bar's printed numbers change at most this many times per
+  /// second.
+  final double scaleRate;
 
   AgcParams copyWith({
     double? headroom,
@@ -46,16 +50,16 @@ class AgcParams {
     double? tauGrow,
     double? tauShrink,
     double? deadband,
-    double? minCutoff,
-    double? beta,
+    double? readoutRate,
+    double? scaleRate,
   }) => AgcParams(
     headroom: headroom ?? this.headroom,
     spanBelow: spanBelow ?? this.spanBelow,
     tauGrow: tauGrow ?? this.tauGrow,
     tauShrink: tauShrink ?? this.tauShrink,
     deadband: deadband ?? this.deadband,
-    minCutoff: minCutoff ?? this.minCutoff,
-    beta: beta ?? this.beta,
+    readoutRate: readoutRate ?? this.readoutRate,
+    scaleRate: scaleRate ?? this.scaleRate,
   );
 
   Map<String, Object> toJson() => <String, Object>{
@@ -64,8 +68,8 @@ class AgcParams {
     'tauGrow': tauGrow,
     'tauShrink': tauShrink,
     'deadband': deadband,
-    'minCutoff': minCutoff,
-    'beta': beta,
+    'readoutRate': readoutRate,
+    'scaleRate': scaleRate,
   };
 
   factory AgcParams.fromJson(Map<String, dynamic> j) {
@@ -78,8 +82,8 @@ class AgcParams {
       tauGrow: number('tauGrow', d.tauGrow),
       tauShrink: number('tauShrink', d.tauShrink),
       deadband: number('deadband', d.deadband),
-      minCutoff: number('minCutoff', d.minCutoff),
-      beta: number('beta', d.beta),
+      readoutRate: number('readoutRate', d.readoutRate),
+      scaleRate: number('scaleRate', d.scaleRate),
     );
   }
 }
@@ -159,39 +163,61 @@ class _End {
   }
 }
 
-/// Calms one temperature readout over time with a one-euro filter: heavy
-/// smoothing while the value is steady, little lag once it really moves.
-/// NaN passes through and restarts the filter.
-class Readout {
-  double? _value;
-  double _derivative = 0;
+/// The numbers printed on screen. Each changes at most a given number of
+/// times per second, however fast the value behind it moves: readouts to
+/// the mean of the frames since their last change, which also calms the
+/// sensor noise, the colour bar's ends to their latest value so they
+/// match the colours. Fed once per frame; logs and exports keep every
+/// frame's own value.
+class PrintedNumbers {
+  PrintedNumbers({double Function()? clock})
+    : _clock = clock ?? _stopwatchClock();
 
-  double? get value => _value;
+  final double Function() _clock;
+  final Map<Object, _Printed> _numbers = <Object, _Printed>{};
 
-  void reset() {
-    _value = null;
-    _derivative = 0;
+  static double Function() _stopwatchClock() {
+    final Stopwatch w = Stopwatch()..start();
+    return () => w.elapsedMicroseconds / 1e6;
   }
 
-  double update(double x, double dt, AgcParams p) {
-    final double? prev = _value;
-    if (x.isNaN || prev == null || prev.isNaN || dt <= 0) {
-      _value = x;
-      _derivative = 0;
+  /// Feeds one frame's [x] for [key] and returns the number to print. Once
+  /// 1/[rate] seconds have passed since the last change it becomes the mean
+  /// of the frames since then (with [average] false, [x] itself). The first
+  /// value, NaN and the first value after NaN show at once, and so does
+  /// every value when [rate] is 0.
+  double update(Object key, double x, double rate, {bool average = true}) {
+    final double now = _clock();
+    final _Printed? p = _numbers[key];
+    if (p == null || rate <= 0 || x.isNaN || p.shown.isNaN) {
+      _numbers[key] = _Printed(x, now);
       return x;
     }
-    // Derivative smoothed at 1 Hz, then a cutoff that rises with speed.
-    final double dx = (x - prev) / dt;
-    _derivative += (dx - _derivative) * _alpha(1.0, dt);
-    final double cutoff = p.minCutoff + p.beta * _derivative.abs();
-    _value = prev + (x - prev) * _alpha(cutoff, dt);
-    return _value!;
+    p.sum += x;
+    p.count++;
+    if (now - p.since >= 1 / rate) {
+      p.shown = average ? p.sum / p.count : x;
+      p.since = now;
+      p.sum = 0;
+      p.count = 0;
+    }
+    return p.shown;
   }
 
-  static double _alpha(double cutoffHz, double dt) {
-    final double tau = 1 / (2 * math.pi * math.max(1e-3, cutoffHz));
-    return 1 / (1 + tau / dt);
-  }
+  /// Forgets every number except those whose key is in [keep].
+  void retain(bool Function(Object key) keep) =>
+      _numbers.removeWhere((Object k, _) => !keep(k));
+
+  void clear() => _numbers.clear();
+}
+
+class _Printed {
+  _Printed(this.shown, this.since);
+
+  double shown;
+  double since;
+  double sum = 0;
+  int count = 0;
 }
 
 /// Hottest and coldest 3x3 mean of [counts]: the mean count of the best

@@ -20,7 +20,7 @@ void main() {
     });
 
     test('minimum span puts the spare room mostly above', () {
-      // 4 °C scene, 10 °C span: 6 °C spare, 20 % of it below.
+      // 4 °C scene, 10 °C span: 6 °C spare, 10 % of it below.
       final (double lo, double hi) = DisplayAgc().update(
         20,
         24,
@@ -28,8 +28,8 @@ void main() {
         still,
         minSpan: 10,
       );
-      expect(lo, closeTo(18.8, 1e-9));
-      expect(hi, closeTo(28.8, 1e-9));
+      expect(lo, closeTo(19.4, 1e-9));
+      expect(hi, closeTo(29.4, 1e-9));
       // Wider than the span: unchanged.
       expect(DisplayAgc().update(10, 40, dt, still, minSpan: 10), (
         10.0,
@@ -58,33 +58,6 @@ void main() {
         r.update(20 + (i.isEven ? 0.3 : -0.3), 30.4, dt, p);
       }
       expect((r.low, r.high), (20.0, 30.0));
-    });
-  });
-
-  group('Readout', () {
-    test('one-euro calms noise but follows a step', () {
-      const AgcParams p = AgcParams();
-      final Readout r = Readout();
-      final math.Random rnd = math.Random(1);
-      double sq = 0;
-      for (int i = 0; i < 250; i++) {
-        final double v = r.update(30 + (rnd.nextDouble() - 0.5), dt, p);
-        if (i > 50) sq += (v - 30) * (v - 30);
-      }
-      final double rms = math.sqrt(sq / 199);
-      expect(rms, lessThan(0.29 / 2)); // input rms of ±0.5 uniform ≈ 0.29
-      for (int i = 0; i < 25; i++) {
-        r.update(40, dt, p);
-      }
-      expect(r.value, greaterThan(39));
-    });
-
-    test('NaN passes through and restarts', () {
-      final Readout r = Readout();
-      const AgcParams p = AgcParams();
-      r.update(20, dt, p);
-      expect(r.update(double.nan, dt, p).isNaN, isTrue);
-      expect(r.update(30, dt, p), 30);
     });
   });
 
@@ -154,6 +127,60 @@ void main() {
       expect(s.maxTemp, lessThanOrEqualTo(p.scaleHigh));
       expect(p.spotTemps.keys, <int>[7]);
       expect(p.spotTemps[7], closeTo(20.25, 1e-6)); // clamped 3x3 at the corner
+    });
+  });
+
+  group('PrintedNumbers', () {
+    test('a readout changes at most rate times per second, to the mean', () {
+      double now = 0;
+      final PrintedNumbers n = PrintedNumbers(clock: () => now);
+      expect(n.update(#a, 20, 2), 20); // the first value shows at once
+      now = 0.2;
+      expect(n.update(#a, 21, 2), 20);
+      now = 0.4;
+      expect(n.update(#a, 22, 2), 20);
+      now = 0.5;
+      expect(n.update(#a, 23, 2), 22); // mean of 21, 22, 23
+      // Each key is printed on its own.
+      expect(n.update(#b, 5, 2), 5);
+    });
+
+    test('without averaging the latest value is printed', () {
+      double now = 0;
+      final PrintedNumbers n = PrintedNumbers(clock: () => now);
+      n.update(#a, 20, 2, average: false);
+      now = 0.3;
+      expect(n.update(#a, 30, 2, average: false), 20);
+      now = 0.5;
+      expect(n.update(#a, 25, 2, average: false), 25);
+    });
+
+    test('NaN shows at once, and so does the first value after it', () {
+      double now = 0;
+      final PrintedNumbers n = PrintedNumbers(clock: () => now);
+      n.update(#a, 20, 2);
+      now = 0.1;
+      expect(n.update(#a, double.nan, 2).isNaN, isTrue);
+      now = 0.2;
+      expect(n.update(#a, 21, 2), 21);
+    });
+
+    test('averaging calms noise', () {
+      double now = 0;
+      final PrintedNumbers n = PrintedNumbers(clock: () => now);
+      final math.Random rnd = math.Random(1);
+      double sq = 0;
+      int shown = 0;
+      for (int i = 0; i < 500; i++) {
+        now = i * dt;
+        final double v = n.update(#a, 30 + (rnd.nextDouble() - 0.5), 2);
+        if (i > 25) {
+          sq += (v - 30) * (v - 30);
+          shown++;
+        }
+      }
+      // Input rms of ±0.5 uniform ≈ 0.29; 12 or 13 frames per mean.
+      expect(math.sqrt(sq / shown), lessThan(0.29 / 2));
     });
   });
 }

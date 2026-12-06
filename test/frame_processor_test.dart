@@ -123,10 +123,10 @@ void main() {
       final FrameProcessor p = FrameProcessor();
       final ({Uint16List shown, bool byTemperature}) r = run(p, ramp());
       // 3x3 extremes 20.25..26.05 °C plus 0.3 °C headroom: span 6.4,
-      // widened to 10 with 20 % of the spare 3.6 °C below.
+      // widened to 10 with 10 % of the spare 3.6 °C below.
       expect(r.byTemperature, isTrue);
-      expect(p.scaleLow, closeTo(19.23, 1e-4));
-      expect(p.scaleHigh, closeTo(29.23, 1e-4));
+      expect(p.scaleLow, closeTo(19.59, 1e-4));
+      expect(p.scaleHigh, closeTo(29.59, 1e-4));
       expect(p.stats!.scaleLow, p.scaleLow);
       expect(p.stats!.scaleHigh, p.scaleHigh);
     });
@@ -158,7 +158,7 @@ void main() {
         fixedMax: 30,
         minSpan: 10,
       ));
-      expect(p.scaleLow, closeTo(19.23, 1e-4));
+      expect(p.scaleLow, closeTo(19.59, 1e-4));
     });
 
     test('count display reports the scale in counts', () {
@@ -173,7 +173,7 @@ void main() {
       expect(p.stats!.scaleLow, 1201.0);
       expect(p.stats!.scaleHigh, 1327.0);
       // The °C scale is still computed.
-      expect(p.scaleLow, closeTo(19.23, 1e-4));
+      expect(p.scaleLow, closeTo(19.59, 1e-4));
     });
 
     test('raw display shows the uncorrected counts', () {

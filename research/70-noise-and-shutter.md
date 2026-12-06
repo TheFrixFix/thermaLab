@@ -100,7 +100,7 @@ The app's display AGC with the chosen settings (0.3 s grow, 0.9 s shrink, 0.3 °
 
 - During the freeze the app gets identical frames, so nothing moves.
 - The step after it is smaller than the deadband: on all still-scene clicks the bar did not move. It moved only where the scene itself changed (the flame coming into view, the pan).
-- The readouts (hottest, coldest, centre) shift by 0.1–0.2 °C, softened by the one-euro filter.
+- The readouts (hottest, coldest, centre) shift by 0.1–0.2 °C, softened by the one-euro filter the app used then.
 
 So the app rides through the camera's own calibration better than the camera's picture does. What is missing: the "Shutter…" badge shows only for clicks from the Shutter button, not for the camera's own; repeated identical frames would detect the freeze. For the noise filters a click changes nothing important: the sigma filter works on each frame alone, the permanent pattern survives clicks, and the gated filter over time absorbs the small step.
 
@@ -127,7 +127,7 @@ Everything above comes from the scripts in research/tools. Each is a uv script t
 | Script | Answers |
 |---|---|
 | noise_filters.py | The candidate filters (blur, median, sigma with and without the speckle rule, bilateral, gated over time); used by the others |
-| agc_sim.py | The app's display AGC and readout filter in Python, with the chosen defaults; keep in step with display_agc.dart |
+| agc_sim.py | The app's display AGC and readout filter in Python, with the defaults at the time of these findings (0.3 s grow, 20 % below, one-euro readouts); the app has moved on since, see [75-phone-test.md](75-phone-test.md) |
 | noise_split.py | Noise over time, its spatial correlation, and how much of the pixel pattern a shutter click changes |
 | pattern_correlation.py | The permanent sensor pattern: correlation of the pixel pattern across scenes and recordings |
 | pattern_single.py | Why a pattern from one or two recordings hardly helps |

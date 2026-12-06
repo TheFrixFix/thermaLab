@@ -80,19 +80,25 @@ class FrameProcessor {
   final double Function() _clock;
   double? _lastTime;
 
-  /// The colour scale over time and the calmed readouts.
+  /// The colour scale over time.
   final DisplayAgc displayAgc = DisplayAgc();
-  final Readout _minReadout = Readout();
-  final Readout _maxReadout = Readout();
-  final Readout _centerReadout = Readout();
-  final Readout _pointReadout = Readout();
-  final Map<int, Readout> _spotReadouts = <int, Readout>{};
 
-  /// Calmed temperatures of the spots passed to [process], by id.
+  /// The numbers as printed on screen, see [PrintedNumbers].
+  late final PrintedNumbers _printed = PrintedNumbers(clock: _clock);
+  double printedMin = double.nan;
+  double printedMax = double.nan;
+  double printedCentre = double.nan;
+  double printedScaleLow = 0;
+  double printedScaleHigh = 1;
+
+  /// Printed temperatures of the spots passed to [process], by id.
+  final Map<int, double> printedSpots = <int, double>{};
+
+  /// Temperatures of the spots passed to [process] in the latest frame.
   final Map<int, double> spotTemps = <int, double>{};
 
-  /// Hottest/coldest reading of the latest frame before the readout
-  /// filter (3x3 means), in °C; what the bar's ends aim at.
+  /// Hottest/coldest reading of the latest frame (3x3 means), in °C;
+  /// what the bar's ends aim at.
   double rawMinTemp = double.nan;
   double rawMaxTemp = double.nan;
 
@@ -134,25 +140,18 @@ class FrameProcessor {
     stats = null;
     _lastTime = null;
     displayAgc.reset();
-    for (final Readout r in <Readout>[
-      _minReadout,
-      _maxReadout,
-      _centerReadout,
-      _pointReadout,
-    ]) {
-      r.reset();
-    }
-    _spotReadouts.clear();
+    _printed.clear();
     spotTemps.clear();
+    printedSpots.clear();
   }
 
   /// Processes one frame and returns the counts to draw and whether to
   /// colour them by temperature over [scaleLow]..[scaleHigh] (else by
   /// counts, auto-ranged).
   ///
-  /// [agc] decides how the scale and the readouts follow the scene;
-  /// [spots] are extra readouts (measurement points by id) that get the
-  /// same filter, see [spotTemps].
+  /// [agc] decides how the scale follows the scene and how often the
+  /// printed numbers change; [spots] are extra readouts (measurement
+  /// points by id), see [spotTemps] and [printedSpots].
   ({Uint16List shown, bool byTemperature}) process(
     T2sFrame f, {
     required ModelSettings settings,
@@ -266,15 +265,12 @@ class FrameProcessor {
     }
     _trackExtremes(counts, f.width, t, hotI, coldI);
 
-    double calm(Readout r, double x) => r.update(x, dt, agc);
+    final double centerTemp = t.lookup(centerCount);
     spotTemps.clear();
-    _spotReadouts.removeWhere((int id, _) => !spots.containsKey(id));
     spots.forEach((int id, (int, int) at) {
-      spotTemps[id] = calm(
-        _spotReadouts.putIfAbsent(id, Readout.new),
-        t.lookup(spotCount(counts, f.width, f.height, at)),
-      );
+      spotTemps[id] = t.lookup(spotCount(counts, f.width, f.height, at));
     });
+    _print(agc, centerTemp, fixedScale: scale.fixedScale);
 
     stats = FrameStats(
       minCount: minC,
@@ -282,15 +278,15 @@ class FrameProcessor {
       meanCount: mean,
       stdDev: std,
       centerCount: centerCount,
-      minTemp: calm(_minReadout, rawMinTemp),
-      maxTemp: calm(_maxReadout, rawMaxTemp),
-      centerTemp: calm(_centerReadout, t.lookup(centerCount)),
+      minTemp: rawMinTemp,
+      maxTemp: rawMaxTemp,
+      centerTemp: centerTemp,
       centerTempAlt: alt.lookup(centerCount),
       pointTempAlt: pointCount == null ? null : alt.lookup(pointCount),
       pointCount: pointCount,
       pointTemp: pointCount == null
           ? null
-          : calm(_pointReadout, t.lookup(pointCount)),
+          : t.lookup(pointCount),
       hottest: (hotI % f.width, hotI ~/ f.width),
       coldest: (coldI % f.width, coldI ~/ f.width),
       nanCount: t.nanCount,
@@ -302,6 +298,35 @@ class FrameProcessor {
         ? f.counts
         : counts;
     return (shown: shown, byTemperature: showTemp);
+  }
+
+  /// Feeds this frame's readouts and colour bar ends to [_printed]. A fixed
+  /// scale is the user's own and shows at once.
+  void _print(AgcParams agc, double centerTemp, {required bool fixedScale}) {
+    final double rate = agc.readoutRate;
+    printedMin = _printed.update(#coldest, rawMinTemp, rate);
+    printedMax = _printed.update(#hottest, rawMaxTemp, rate);
+    printedCentre = _printed.update(#centre, centerTemp, rate);
+    printedSpots.clear();
+    spotTemps.forEach((int id, double v) {
+      printedSpots[id] = _printed.update(('spot', id), v, rate);
+    });
+    _printed.retain(
+      (Object k) => k is! (String, int) || spotTemps.containsKey(k.$2),
+    );
+    final double scaleRate = fixedScale ? 0 : agc.scaleRate;
+    printedScaleLow = _printed.update(
+      #scaleLow,
+      scaleLow,
+      scaleRate,
+      average: false,
+    );
+    printedScaleHigh = _printed.update(
+      #scaleHigh,
+      scaleHigh,
+      scaleRate,
+      average: false,
+    );
   }
 
   /// Moves the hottest/coldest markers: a new extreme only takes over when

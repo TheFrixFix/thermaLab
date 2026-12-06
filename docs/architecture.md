@@ -42,8 +42,9 @@ CameraConnection ──T2sFrame──▶ ShutterControl ──▶ FrameProcessor
   controller. `ShutterControl` drops it while the shutter is closed and starts
   an automatic correction when due. `FrameProcessor` computes counts,
   statistics and markers from the shutter reference, lens shading and display
-  settings; the colour scale and the readouts (hottest, coldest, centre,
-  points) are smoothed over time by `DisplayAgc` and `Readout`. The
+  settings; the colour scale moves over time by `DisplayAgc`, and
+  `PrintedNumbers` limits how often the numbers on screen (hottest, coldest,
+  centre, points, the colour bar's ends) change. The
   controller builds the picture and tells capture and streaming that a new
   frame is ready.
 - Connect: open the device and choose the stream (`CameraConnection`), set up
@@ -76,7 +77,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `shutter_control.dart` | `ShutterControl`: V2 shutter correction, automatic repetition as the camera drifts, hiding frames while the shutter is closed, V1/V2 detection for unknown cameras |
 | `calibration_store.dart` | `CalibrationStore`: lens shading and one-point calibration per camera: measuring, loading, saving, resetting |
 | `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, colour scale (the hottest and coldest reading smoothed by `DisplayAgc`), hottest/coldest markers. No Flutter or USB, unit tested |
-| `display_agc.dart` | `AgcParams`, `DisplayAgc`, `Readout`: the parameters of the automatic colour scale (linear between the hottest and coldest 3×3 mean, headroom, where a scene narrower than the minimum span sits), its motion over time (exponential smoothing per end, faster growing than shrinking, deadband) and the one-euro readout filter. Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
+| `display_agc.dart` | `AgcParams`, `DisplayAgc`, `PrintedNumbers`: the parameters of the automatic colour scale (linear between the hottest and coldest 3×3 mean, headroom, where a scene narrower than the minimum span sits), its motion over time (exponential smoothing per end, faster growing than shrinking, deadband), and the numbers printed on screen, which change only a few times per second so they stay readable: readouts to the mean of the frames in between, the bar's ends to their latest value. Only what is drawn is held; logs and exports keep every frame's value. Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
 | `native_agc.dart` | Development: the Tiny1-C camera's own picture (its built-in gain control) as a baseline: decoding it, estimating which temperatures it shows as dark and bright, `AgcRecorder` for step-test CSVs, and `PointRecorder` for point-test CSVs that sample both pictures at fixed spots and at the hottest and coldest marker |
 | `raw_recorder.dart` | Development: `RawRecorder`, saves complete frames (camera picture and the camera's own temperatures as received) with the app's temperatures, scale and markers into a folder, for tools/agc_analysis.py. Rate-limited because each frame is about 300 KB |
 | `agc_lab.dart` | Development: `AgcLab`, the tuning state (parameters, persisted), camera-picture switch and recorder. Remove with the panel once the parameters are settled |
@@ -118,8 +119,8 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
   drawing in `scene_painter.dart`, control in `edit_panel.dart`, remote
   `set` key in `capture_service.dart` and `assets/web/index.html`.
 - Statistics, colour scale, hottest/coldest markers: `frame_processor.dart`,
-  with tests in `test/frame_processor_test.dart`. How the automatic scale and
-  the readouts move over time: `display_agc.dart`, tests in
+  with tests in `test/frame_processor_test.dart`. How the automatic scale
+  moves and how often the printed numbers change: `display_agc.dart`, tests in
   `test/display_agc_test.dart`.
 - Shutter correction or its timing: `shutter_control.dart`.
 - Lens shading or one-point calibration: `calibration_store.dart`. Its

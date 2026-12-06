@@ -4,12 +4,12 @@ Everything is tuned live from a temporary panel. Once good values are found, the
 
 Open the panel with the **sliders button** at the top right of the main screen; it works only while the camera streams. The image stays visible above the panel and every change applies at once. Settings are remembered across restarts, except "Show the camera's own picture".
 
-The panel holds only the parameters of the chosen method (see [90-conclusion.md](90-conclusion.md)): a linear colour scale from the coldest to the hottest reading, a minimum span placed low, exponential smoothing and the one-euro readout filter. **Reset to defaults** sets all of them, including the minimum span, back to the defaults below.
+The panel holds only the parameters of the chosen method (see [90-conclusion.md](90-conclusion.md)): a linear colour scale from the coldest to the hottest reading, a minimum span placed low, exponential smoothing and how often the printed numbers change. **Reset to defaults** sets all of them, including the minimum span, back to the defaults below.
 
 ## Live numbers (read only)
 
 - **Scale**: the colour bar's current low … high.
-- **Readout**: the coldest and hottest values shown on screen.
+- **Readout**: the coldest and hottest values as printed on screen.
 - **Camera dark/bright**: average temperature of the darkest and brightest 1% of pixels in the camera's own picture, roughly the bottom and top of the camera's scale. Tiny1-C cameras only.
 - **Camera linear fit**: the camera's range estimated by fitting picture brightness against temperature. R² near 1 means the camera's mapping is close to linear and the fit can be trusted. Works best with a grey camera palette.
 - **Camera brightness**: mean picture brightness and its 1–99 % spread (0–255).
@@ -30,7 +30,7 @@ The bar is linear and ends at the hottest and coldest 3×3 average.
 |---|---|---|
 | Headroom beyond hottest/coldest | Room beyond the hottest and coldest reading, so they stay on the bar while an end waits inside the deadband | 0.3 °C |
 | Minimum span | The bar is never narrower than this. This is the app's normal setting, also on the settings page | 5 °C |
-| Spare room below a narrow scene | When the scene is narrower than the minimum span, the share of the spare room below it; the rest goes above | 20 % |
+| Spare room below a narrow scene | When the scene is narrower than the minimum span, the share of the spare room below it; the rest goes above | 10 % |
 
 ## Scale motion: how the bar's ends move
 
@@ -38,15 +38,15 @@ Each end follows its target with plain exponential smoothing.
 
 | Control | Meaning | Default |
 |---|---|---|
-| Time to grow | Time constant while an end moves outwards | 0.3 s |
+| Time to grow | Time constant while an end moves outwards | 0.1 s |
 | Time to shrink | Time constant while an end moves inwards | 0.9 s |
 | Deadband | An end stays put until its target is this far away | 0.3 °C |
 
-## Readouts: hottest, coldest, centre and measurement points
+## Printed numbers
 
-One-euro filter: calm while the value is steady, fast once it really moves.
+The numbers on screen change only a few times per second, however fast the values behind them move, so they can be read while the camera moves. A readout changes to the mean of the frames since its last change, which also calms the sensor noise; the colour bar's numbers change to the bar's ends at that moment, so they match the colours. Only what is drawn is held: the picture follows the scale every frame, and logs and exports keep every frame's own value.
 
 | Control | Meaning | Default |
 |---|---|---|
-| Cutoff while steady | Lower is calmer but slower | 0.4 Hz |
-| Speed response (beta) | How much it speeds up on real changes; higher means less lag but more jitter | 0.3 |
+| Readouts (hottest, coldest, centre, points) | How often they change, each time to the mean of the frames in between | 2 per s |
+| Colour bar | How often the bar's numbers change | 2 per s |

@@ -2,7 +2,7 @@
 
 **Still scene.** Point the camera at a still scene. Watch the numbers on the colour bar and the hottest/coldest labels: the labels should stay inside the bar, and the bar's numbers should change slowly or not at all.
 
-**Readout noise.** Aim at an evenly warm wall and watch the centre reading. Lower *Cutoff while steady* until the value stops flickering, then raise *beta* until a hand passing in front still shows up quickly.
+**Printed numbers.** Aim at an evenly warm wall and watch the centre reading: it should hold still between updates and rarely change in the last digit. Then shake the camera with the centre near a hot spot: every number should stay readable. If a reading feels sluggish, raise *Readouts* under *Printed numbers*; if it is hard to read, lower it.
 
 **Responsiveness.** Bring a hot object (a mug of hot water, a hand) into the view and take it away again:
 
@@ -13,7 +13,7 @@
 
 1. Turn on *Show the camera's own picture* and repeat the hot-object test. This shows how quickly and smoothly the camera adapts by itself. Switch back and compare the feel.
 2. Record a step test: aim at a wall, start recording, wait about 10 s, hold a hot object in view for about 10 s, remove it, wait about 15 s, stop.
-3. In the CSV, plot over time `scale_low` and `scale_high` (the app's bar) against `t_at_dark` and `t_at_bright` (the camera's range). Compare how long each takes to rise and to settle. Also plot `read_max` against `raw_max` to see how much the readout filter calms the hottest reading and how much delay it adds.
+3. In the CSV, plot over time `scale_low` and `scale_high` (the app's bar) against `t_at_dark` and `t_at_bright` (the camera's range). Compare how long each takes to rise and to settle. Also plot `read_max` (the hottest reading as printed) against `raw_max` (every frame's own) to see how the printing holds and averages it.
 4. Record one test per setting change, so the files can be compared side by side. Each file's first line holds the parameters it was recorded with.
 
 **Point test: the camera's mapping against the app's (Tiny1-C).** The step test shows the camera's range as a whole; the point test shows how the camera turns individual temperatures into brightness, and how that changes while the scene changes.

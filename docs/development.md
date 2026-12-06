@@ -83,7 +83,7 @@ Step test, to compare both against the same scene:
 3. Stop: the CSV opens in the share sheet and stays in the app's external
    files folder under agc, so `adb pull` reaches it too.
 
-Each row is one frame: the app's scale and readouts, the unfiltered hottest
+Each row is one frame: the app's scale and readouts as printed, every frame's own hottest
 and coldest reading, and the camera estimates. Plot the scale ends against
 the camera's dark/bright temperatures over time to compare rise and fall
 times.
