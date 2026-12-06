@@ -99,7 +99,7 @@ quickly; the app re-calibrates more often, so expect a few shutter clicks.
 In the picture:
 
 - **+** centre temperature
-- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene smoothly and ignore changes below 0.2 °C, so they do not jump around on evenly warm surfaces. Their readings, like those of the centre and the points, are the mean of a 3×3 spot. All numbers on the image, including the scale's, change twice a second (*Text update rate* in Settings › Advanced) so they stay readable while the camera moves; a reading shows the average since its last change. The scale's numbers also change at once when the colours have moved away from them, and a photo's scale shows exactly the range of that frame.
+- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene smoothly and ignore changes below 0.2 °C, so they do not jump around on evenly warm surfaces. Each label reads the spot its marker points at; like the centre and the points, a reading is the mean of a 3×3 spot. All numbers on the image, including the scale's, change twice a second (*Text update rate* in Settings › Advanced) so they stay readable while the camera moves; a reading shows the average since its last change. The scale's numbers also change at once when the colours have moved away from them, and a photo's scale shows exactly the range of that frame.
 - **Numbered yellow discs** are your measurement points.
 
 ### Edit mode

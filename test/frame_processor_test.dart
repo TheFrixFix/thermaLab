@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:t2s_thermal/probe/display_agc.dart';
 import 'package:t2s_thermal/probe/frame_processor.dart';
 import 'package:t2s_thermal/t2s/flat_field.dart';
 import 'package:t2s_thermal/t2s/shutter_correction.dart';
@@ -42,6 +43,7 @@ const ScaleOptions autoScale = (
   (int, int)? point,
   DisplaySource displaySource = DisplaySource.temperature,
   ScaleOptions scale = autoScale,
+  AgcParams agc = const AgcParams(),
 }) => p.process(
   f,
   settings: settings,
@@ -52,6 +54,7 @@ const ScaleOptions autoScale = (
   point: point,
   displaySource: displaySource,
   scale: scale,
+  agc: agc,
 );
 
 void main() {
@@ -266,6 +269,9 @@ void main() {
       // The marker heads for the peak pixel.
       expect(p.hotMarker!.$1, closeTo(2 + 9 * 0.35, 1e-9));
       expect(p.hotMarker!.$2, closeTo(2 + 3 * 0.35, 1e-9));
+      // Its label reads the window (1217 counts), not the 3x3 around the
+      // peak pixel (1212).
+      expect(p.printedMax, closeTo(1217 / 20 - 40, 1e-4));
     });
 
     test('the target stays even after its spot cools down', () {
@@ -276,6 +282,30 @@ void main() {
       run(p, tinyFrame(16, 8, (int x, int y) => 1200));
       expect(p.hotMarker, (2.0, 2.0));
       expect(p.coldMarker, (3.0, 6.0));
+    });
+
+    test('the label reads the marked spot, not the best window', () {
+      final FrameProcessor p = FrameProcessor();
+      const AgcParams instant = AgcParams(readoutRate: 0);
+      run(p, scene(), agc: instant);
+      // A's 3x3 mean: 1200 + 100 / 9 counts.
+      expect(p.printedMax, closeTo(1211 / 20 - 40, 1e-4));
+      expect(p.printedMin, closeTo(1188 / 20 - 40, 1e-4));
+      // B's window is hotter, but within the hysteresis: the marker and
+      // its label stay on A.
+      run(p, scene(bCount: 1330), agc: instant);
+      expect(p.rawMaxTemp, closeTo(1214 / 20 - 40, 1e-4));
+      expect(p.hotMarker, (2.0, 2.0));
+      expect(p.printedMax, closeTo(1211 / 20 - 40, 1e-4));
+    });
+
+    test('a label shows its new spot at once when the marker moves', () {
+      // The clock stands still, so a held label would never change.
+      final FrameProcessor p = FrameProcessor(clock: () => 0);
+      run(p, scene());
+      expect(p.printedMax, closeTo(1211 / 20 - 40, 1e-4));
+      run(p, scene(bCount: 1345));
+      expect(p.printedMax, closeTo(1216 / 20 - 40, 1e-4));
     });
 
     test('reset forgets markers and results, keeps the scale', () {
