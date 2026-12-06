@@ -72,6 +72,8 @@ class SceneData {
     required this.palette,
     required this.scaleLow,
     required this.scaleHigh,
+    required this.imageLow,
+    required this.imageHigh,
     this.temperatureUnit = TemperatureUnit.celsius,
     required this.markers,
     required this.timestamp,
@@ -90,8 +92,15 @@ class SceneData {
   final int sensorHeight;
   final int quarterTurns;
   final Palette palette;
+  /// The scale's printed ends, in °C; they change a few times per second.
   final double scaleLow;
   final double scaleHigh;
+
+  /// Range the picture is coloured with, in °C; it follows the scene every
+  /// frame. The scale's gradient is drawn through it, so the colour beside
+  /// each printed number is that temperature's colour in the picture.
+  final double imageLow;
+  final double imageHigh;
 
   /// Unit of all shown temperatures; [scaleLow], [scaleHigh] and the
   /// marker temperatures are in °C and converted while drawing.
@@ -130,6 +139,8 @@ class SceneData {
     palette: palette,
     scaleLow: scaleLow,
     scaleHigh: scaleHigh,
+    imageLow: imageLow,
+    imageHigh: imageHigh,
     temperatureUnit: temperatureUnit,
     markers: markers,
     timestamp: timestamp,
@@ -470,11 +481,17 @@ Rect scaleRect(Size size, SceneData data) =>
     ? _simpleScaleGeometry(size, data).box
     : _scaleGeometry(size, data).plate;
 
-/// Palette gradient from hot (top) to cold (bottom) filling [bar].
-Paint _barPaint(Rect bar, Palette palette) {
+/// Palette gradient from the scale's top to its bottom filling [bar], in
+/// the picture's colours of the printed temperatures, see [scaleGradient].
+Paint _barPaint(Rect bar, SceneData data) {
   final List<Color> colors = <Color>[
-    for (int i = 255; i >= 0; i -= 17) Color(_rgbaToArgb(palette.rgba[i])),
-    Color(_rgbaToArgb(palette.rgba[0])),
+    for (final int i in scaleGradient(
+      labelLow: data.scaleLow,
+      labelHigh: data.scaleHigh,
+      low: data.imageLow,
+      high: data.imageHigh,
+    ))
+      Color(_rgbaToArgb(data.palette.rgba[i])),
   ];
   return Paint()
     ..shader = ui.Gradient.linear(
@@ -496,7 +513,7 @@ void _paintScale(Canvas canvas, Size size, SceneData data, double unit) {
     RRect.fromRectAndRadius(g.plate, Radius.circular(5 * unit)),
     Paint()..color = const Color(0x66000000),
   );
-  canvas.drawRect(bar, _barPaint(bar, data.palette));
+  canvas.drawRect(bar, _barPaint(bar, data));
   canvas.drawRect(
     bar,
     Paint()
@@ -672,7 +689,7 @@ _SimpleScaleGeometry _simpleScaleGeometry(Size size, SceneData data) {
 
 void _paintSimpleScale(Canvas canvas, Size size, SceneData data, double unit) {
   final _SimpleScaleGeometry g = _simpleScaleGeometry(size, data);
-  canvas.drawRect(g.bar, _barPaint(g.bar, data.palette));
+  canvas.drawRect(g.bar, _barPaint(g.bar, data));
   // The border lies inside the bar, so its outer edge lines up with the
   // plates instead of sticking out by half the stroke.
   canvas.drawRect(

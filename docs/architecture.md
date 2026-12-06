@@ -88,7 +88,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `scene_painter.dart` | `SceneData`, `SceneMarker`, `ScenePainter`: draws a frame with all overlays |
 | `scene_layout.dart` | Which elements show and where the movable ones sit; `ScaleStyle` and `ScaleUnit` for the look of the scale (detailed, or simple with its unit placed by choice) |
 | `geometry.dart` | Rotation and mirroring of sensor coordinates |
-| `palette.dart` | Colour maps |
+| `palette.dart` | Colour maps, and the one mapping from temperature to palette entry that the picture and the scale's gradient share. The scale's numbers change a few times per second while the picture's range follows the scene every frame, so the gradient shows the picture's colours of the printed temperatures and the two always agree |
 | `lib/app/` | |
 | `viewer_page.dart` | Main screen, gestures, release button |
 | `edit_panel.dart` | Edit mode controls |

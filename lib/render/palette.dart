@@ -1,5 +1,35 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Color;
+
+/// Palette entry of [temp] in a picture coloured from [low] to [high]:
+/// linear, clamped at both ends. The picture and the scale's gradient both
+/// use it, so the scale shows exactly the colours of the picture.
+int paletteIndex(double temp, double low, double high) {
+  final double x = (temp - low) / math.max(high - low, 0.5) * 255;
+  return x.isNaN ? 0 : x.round().clamp(0, 255);
+}
+
+/// Palette entries along a scale labelled [labelHigh] at the top and
+/// [labelLow] at the bottom, top first, while the picture is coloured from
+/// [low] to [high]. The labels change only a few times per second and the
+/// picture's range every frame; mapping the labelled temperatures through
+/// the picture's range keeps the scale's numbers true to the picture's
+/// colours in between.
+List<int> scaleGradient({
+  required double labelLow,
+  required double labelHigh,
+  required double low,
+  required double high,
+  int stops = 33,
+}) => <int>[
+  for (int i = 0; i < stops; i++)
+    paletteIndex(
+      labelHigh - (labelHigh - labelLow) * i / (stops - 1),
+      low,
+      high,
+    ),
+];
 
 /// A colour map sampled to 256 entries, stored as RGBA bytes packed into
 /// little-endian uint32 (byte order R, G, B, A in memory).
