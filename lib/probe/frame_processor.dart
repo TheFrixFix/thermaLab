@@ -52,7 +52,7 @@ class FrameStats {
   final double scaleHigh;
 }
 
-/// How the colour scale is chosen; part of the display settings.
+/// How the scale is chosen; part of the display settings.
 typedef ScaleOptions = ({
   bool fixedScale,
   double fixedMin,
@@ -61,7 +61,7 @@ typedef ScaleOptions = ({
 });
 
 /// Turns decoded frames into corrected counts, temperatures, statistics,
-/// colour scale and hottest/coldest markers. Pure Dart (no Flutter, no USB)
+/// scale and hottest/coldest markers. Pure Dart (no Flutter, no USB)
 /// so it can be unit tested; building the picture happens in the caller.
 ///
 /// Stateful only where the result depends on earlier frames (markers,
@@ -80,7 +80,7 @@ class FrameProcessor {
   final double Function() _clock;
   double? _lastTime;
 
-  /// The colour scale over time.
+  /// The scale over time.
   final DisplayAgc displayAgc = DisplayAgc();
 
   /// The numbers as printed on screen, see [PrintedNumbers].
@@ -98,7 +98,7 @@ class FrameProcessor {
   final Map<int, double> spotTemps = <int, double>{};
 
   /// Hottest/coldest reading of the latest frame (3x3 means), in °C;
-  /// what the bar's ends aim at.
+  /// what the scale's ends aim at.
   double rawMinTemp = double.nan;
   double rawMaxTemp = double.nan;
 
@@ -117,7 +117,7 @@ class FrameProcessor {
   Uint16List? processedCounts;
   FrameStats? stats;
 
-  /// Colour scale of the latest frame, in °C.
+  /// Scale of the latest frame, in °C.
   double scaleLow = 0;
   double scaleHigh = 1;
 
@@ -300,7 +300,7 @@ class FrameProcessor {
     return (shown: shown, byTemperature: showTemp);
   }
 
-  /// Feeds this frame's readouts and colour bar ends to [_printed]. A fixed
+  /// Feeds this frame's readouts and scale ends to [_printed]. A fixed
   /// scale is the user's own and shows at once.
   void _print(AgcParams agc, double centerTemp, {required bool fixedScale}) {
     final double rate = agc.readoutRate;

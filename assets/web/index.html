@@ -166,21 +166,21 @@
         <select id="sTempUnit"><option value="celsius">°C</option><option value="fahrenheit">°F</option><option value="kelvin">K</option></select></div>
       <div class="row"><label>Rotation</label><button id="sRotate">Rotate 90°</button> <span id="sRotation"></span></div>
       <div class="row"><label><input type="checkbox" id="sMirror"> Mirror image</label></div>
-      <div class="row"><label><input type="checkbox" id="sFixed"> Fixed temperature scale</label>
+      <div class="row"><label><input type="checkbox" id="sFixed"> Fixed scale</label>
         <div class="inline"><input type="number" id="sMin" step="1"> … <input type="number" id="sMax" step="1"> <span class="tUnit">°C</span></div></div>
-      <div class="row"><label for="sSpan">Minimum colour span: <span id="sSpanVal"></span> <span class="tUnit">°C</span></label>
+      <div class="row"><label for="sSpan">Minimum scale span: <span id="sSpanVal"></span> <span class="tUnit">°C</span></label>
         <input type="range" id="sSpan" min="0" max="20" step="1"></div>
       <div class="row"><label>Show in the image</label>
         <label><input type="checkbox" id="lClock"> Clock</label>
-        <label><input type="checkbox" id="lScale"> Colour bar</label>
+        <label><input type="checkbox" id="lScale"> Scale</label>
         <label><input type="checkbox" id="lCentre"> Centre</label>
         <label><input type="checkbox" id="lHot"> Max</label>
         <label><input type="checkbox" id="lCold"> Min</label></div>
       <div class="row"><label for="sOutline">Outline around marker labels</label>
         <select id="sOutline"><option value="0">Shadow</option><option value="1">Normal</option><option value="2">Thick</option></select></div>
-      <div class="row"><label for="sScaleStyle">Colour bar</label>
+      <div class="row"><label for="sScaleStyle">Scale</label>
         <select id="sScaleStyle"><option value="detailed">Detailed</option><option value="simple">Simple</option></select></div>
-      <div class="row"><label for="sScaleUnit">Colour bar unit location (simple bar)</label>
+      <div class="row"><label for="sScaleUnit">Scale unit location (simple scale)</label>
         <select id="sScaleUnit"><option value="side">Left of the bar</option><option value="above">Above</option>
         <option value="below">Below</option><option value="inPills">With the limits</option><option value="hidden">None</option></select></div>
       <div class="row"><label><input type="checkbox" id="sAuto"> Automatic shutter</label></div>
@@ -590,7 +590,7 @@ function drawScale(h, unit, layout) {
   ctx.font = `500 ${unitSize}px system-ui, sans-serif`;
   ctx.fillText(U.symbol, bx + barW / 2, by - 2 * unit);
 }
-// Simple colour bar: the bar between its limits on plates, unit placed by
+// Simple scale: the bar between its limits on plates, unit placed by
 // `where` (side, above, below, inPills, hidden), all right-aligned.
 // Mirrors scene_painter.dart.
 function drawSimpleScale(h, unit, layout, where) {

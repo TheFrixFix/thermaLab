@@ -45,7 +45,7 @@ CameraConnection ──T2sFrame──▶ ShutterControl ──▶ FrameProcessor
   controller. `ShutterControl` drops it while the shutter is closed and starts
   an automatic correction when due. `FrameProcessor` computes counts,
   statistics and markers from the shutter reference, lens shading and display
-  settings; the colour scale moves over time by `DisplayAgc`, and `PrintedNumbers` limits how often the numbers on screen (hottest, coldest, centre, points, the colour bar's ends) change. The controller builds the picture and tells capture and streaming that a new frame is ready.
+  settings; the scale moves over time by `DisplayAgc`, and `PrintedNumbers` limits how often the numbers on screen (hottest, coldest, centre, points, the scale's ends) change. The controller builds the picture and tells capture and streaming that a new frame is ready.
 - Connect: open the device and choose the stream (`CameraConnection`), set up
   the revision (`ShutterControl`), start the stream, load calibration
   (`CalibrationStore`), then for Xtherm cameras detect an unknown revision and
@@ -77,8 +77,8 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `camera_connection.dart` | `CameraConnection`: USB device list, opening a camera and choosing its stream, frame polling and decoding, camera commands |
 | `shutter_control.dart` | `ShutterControl`: V2 shutter correction, automatic repetition as the camera drifts, hiding frames while the shutter is closed, V1/V2 detection for unknown cameras |
 | `calibration_store.dart` | `CalibrationStore`: lens shading and one-point calibration per camera: measuring, loading, saving, resetting |
-| `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, colour scale (the hottest and coldest reading smoothed by `DisplayAgc`), hottest/coldest markers. No Flutter or USB, unit tested |
-| `display_agc.dart` | `AgcParams`, `ScaleSpeed`, `DisplayAgc`, `PrintedNumbers`: the parameters of the automatic colour scale (linear between the hottest and coldest 3×3 mean, headroom, where a scene narrower than the minimum span sits), its motion over time (exponential smoothing per end, faster growing than shrinking, deadband), and the numbers printed on screen, which change only a few times per second so they stay readable: readouts to the mean of the frames in between, the bar's ends to their latest value. Only what is drawn is held; logs and exports keep every frame's value. The user picks only a speed preset and the update rate; the other parameters are fixed, chosen from measurements. Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
+| `frame_processor.dart` | `FrameProcessor`: corrected counts, statistics, scale (the hottest and coldest reading smoothed by `DisplayAgc`), hottest/coldest markers. No Flutter or USB, unit tested |
+| `display_agc.dart` | `AgcParams`, `ScaleSpeed`, `DisplayAgc`, `PrintedNumbers`: the parameters of the automatic scale (linear between the hottest and coldest 3×3 mean, headroom, where a scene narrower than the minimum span sits), its motion over time (exponential smoothing per end, faster growing than shrinking, deadband), and the numbers printed on screen, which change only a few times per second so they stay readable: readouts to the mean of the frames in between, the scale's ends to their latest value. Only what is drawn is held; logs and exports keep every frame's value. The user picks only a speed preset and the update rate; the other parameters are fixed, chosen from measurements. Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
 | `measure_point.dart` | `MeasurePoint` and `MeasurePoints`: the user's measurement points |
 | `measurement_settings.dart` | `MeasurementSettings`: emissivity, surroundings and air the temperatures are corrected for, for both families. Xtherm cameras keep the values and send them with every frame, so changes are written to the camera and saved; Tiny1-C modules ignore their own, so the app keeps them and rebuilds the correction table that `CameraConnection` applies while decoding |
 | `view_settings.dart` | `ViewSettings`: display settings (palette, scale, rotation, layout…) and their preferences, applied by name from the settings page and the web remote |
@@ -86,7 +86,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `probe_page.dart` | Diagnostics screen |
 | `lib/render/` | |
 | `scene_painter.dart` | `SceneData`, `SceneMarker`, `ScenePainter`: draws a frame with all overlays |
-| `scene_layout.dart` | Which elements show and where the movable ones sit; `ScaleStyle` and `ScaleUnit` for the look of the colour bar (detailed, or simple with its unit placed by choice) |
+| `scene_layout.dart` | Which elements show and where the movable ones sit; `ScaleStyle` and `ScaleUnit` for the look of the scale (detailed, or simple with its unit placed by choice) |
 | `geometry.dart` | Rotation and mirroring of sensor coordinates |
 | `palette.dart` | Colour maps |
 | `lib/app/` | |
@@ -114,7 +114,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
   `view_settings.dart`, a forwarding getter in `probe_controller.dart`,
   drawing in `scene_painter.dart`, control in `edit_panel.dart`, remote
   `set` key in `capture_service.dart` and `assets/web/index.html`.
-- Statistics, colour scale, hottest/coldest markers: `frame_processor.dart`, with tests in `test/frame_processor_test.dart`. How the automatic scale moves and how often the printed numbers change: `display_agc.dart`, tests in `test/display_agc_test.dart`. The recordings, analysis tools and notes behind its fixed values are on the research/display-agc branch, not in main.
+- Statistics, scale, hottest/coldest markers: `frame_processor.dart`, with tests in `test/frame_processor_test.dart`. How the automatic scale moves and how often the printed numbers change: `display_agc.dart`, tests in `test/display_agc_test.dart`. The recordings, analysis tools and notes behind its fixed values are on the research/display-agc branch, not in main.
 - Shutter correction or its timing: `shutter_control.dart`.
 - New measurement parameter: `MeasurementParam` in `measurement_settings.dart` (with its Xtherm parameter address), its use in `radiometry.dart`, a slider in `measurement_page.dart`.
 - Lens shading or one-point calibration: `calibration_store.dart`. Its
@@ -123,7 +123,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
   the connect steps is in `probe_controller.dart`.
 - New marker or overlay element: `SceneData` and `ScenePainter`, layout in
   `scene_layout.dart`.
-- Look of markers, colour bar or clock: the browser viewer draws them itself
+- Look of markers, scale or clock: the browser viewer draws them itself
   from the frame header, so change `scene_painter.dart` and its copy in
   `assets/web/index.html` together.
 - New remote command: `capture_service.dart` (handler) and

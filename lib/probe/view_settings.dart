@@ -27,19 +27,19 @@ class ViewSettings {
   /// Clockwise quarter turns applied to the displayed image.
   int quarterTurns = 1;
 
-  /// Smallest temperature span the colour scale is stretched over, so a
+  /// Smallest temperature span the scale is stretched over, so a
   /// uniform scene does not turn into colourful sensor noise.
   double minSpan = defaultMinSpan;
   static const double defaultMinSpan = 5;
 
-  /// How fast the automatic colour scale follows the scene.
+  /// How fast the automatic scale follows the scene.
   ScaleSpeed scaleSpeed = ScaleSpeed.normal;
 
   /// How many times per second the numbers on screen may change.
   double numberRate = defaultNumberRate;
   static const double defaultNumberRate = 2;
 
-  /// Fixed colour scale instead of following the scene.
+  /// Fixed scale instead of following the scene.
   bool fixedScale = false;
   double fixedMin = 15;
   double fixedMax = 40;
@@ -58,7 +58,7 @@ class ViewSettings {
   /// Outline around marker labels: 0 shadow only, 1 normal, 2 thick.
   int labelOutline = 1;
 
-  /// Look of the colour bar and, for the simple one, where its unit sits.
+  /// Look of the scale and, for the simple one, where its unit sits.
   ScaleStyle scaleStyle = ScaleStyle.detailed;
   ScaleUnit scaleUnit = ScaleUnit.side;
 

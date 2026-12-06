@@ -103,7 +103,7 @@ class SceneData {
   /// Index into [markers] that is being dragged, drawn emphasised.
   final int? highlightedMarker;
 
-  /// Visibility and position of clock, colour scale and markers.
+  /// Visibility and position of clock, scale and markers.
   final SceneLayout layout;
 
   /// Layout edit mode: movable elements get an outline.
@@ -112,7 +112,7 @@ class SceneData {
   /// Outline around marker labels: 0 shadow only, 1 normal, 2 thick.
   final int labelOutline;
 
-  /// Look of the colour bar and where the simple one shows its unit.
+  /// Look of the scale and where the simple one shows its unit.
   final ScaleStyle scaleStyle;
   final ScaleUnit scaleUnit;
 
@@ -464,7 +464,7 @@ _ScaleGeometry _scaleGeometry(Size size, SceneData data) {
   return _ScaleGeometry(plate, bar, labels, unitLabel);
 }
 
-/// Box of the colour scale for the given output size.
+/// Box of the scale for the given output size.
 Rect scaleRect(Size size, SceneData data) =>
     data.scaleStyle == ScaleStyle.simple
     ? _simpleScaleGeometry(size, data).box
@@ -530,7 +530,7 @@ void _paintScale(Canvas canvas, Size size, SceneData data, double unit) {
 }
 
 /// A text on a dark plate with slightly rounded corners, as used by the
-/// simple colour bar. Corners that meet the bar are square.
+/// simple scale. Corners that meet the bar are square.
 class _Pill {
   _Pill(
     this.text,
@@ -572,7 +572,7 @@ class _SimpleScaleGeometry {
   final _Pill? unit;
 }
 
-/// Simple colour bar: the bar between its upper and lower limit, each on a
+/// Simple scale: the bar between its upper and lower limit, each on a
 /// plate, and the unit where [SceneData.scaleUnit] puts it. Everything is
 /// right-aligned, so a unit beside the bar uses the room under the wider
 /// limit plates and sits flush against the bar.

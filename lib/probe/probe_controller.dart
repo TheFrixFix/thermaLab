@@ -80,7 +80,7 @@ class ProbeController extends ChangeNotifier {
     dropImage: () => image = null,
   );
 
-  /// Statistics, colour scale and markers of the latest frame.
+  /// Statistics, scale and markers of the latest frame.
   final FrameProcessor _processor = FrameProcessor();
 
   /// Lens shading and one-point calibration, per camera.
@@ -254,7 +254,7 @@ class ProbeController extends ChangeNotifier {
   TemperatureTable? get table => _processor.table;
   FrameStats? get stats => _processor.stats;
 
-  /// Colour scale of the latest frame, in °C.
+  /// Scale of the latest frame, in °C.
   double get scaleLow => _processor.scaleLow;
   double get scaleHigh => _processor.scaleHigh;
 
@@ -275,7 +275,7 @@ class ProbeController extends ChangeNotifier {
   double get printedMax => _processor.printedMax;
   double get printedCentre => _processor.printedCentre;
 
-  /// The colour bar's ends as printed: they change a few times per second,
+  /// The scale's ends as printed: they change a few times per second,
   /// while the picture follows the scale every frame.
   (double, double) get printedScale =>
       (_processor.printedScaleLow, _processor.printedScaleHigh);

@@ -10,7 +10,7 @@ enum TemperatureUnit {
 
   const TemperatureUnit(this.symbol, this.letter, this.longName);
 
-  /// Unit sign shown next to values, e.g. on the colour bar.
+  /// Unit sign shown next to values, e.g. on the scale.
   final String symbol;
 
   /// Plain letter for column names and file names.
@@ -40,7 +40,7 @@ enum TemperatureUnit {
   double spanToCelsius(double v) => this == fahrenheit ? v * 5 / 9 : v;
 
   /// Short mark after a marker value: a bare degree sign for °C and °F,
-  /// as the colour bar names the scale, and " K" for kelvin.
+  /// as the scale names the unit, and " K" for kelvin.
   String get markSuffix => this == kelvin ? ' K' : '°';
 
   /// [c] (in °C) converted and written with [digits] decimals and the unit

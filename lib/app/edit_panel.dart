@@ -8,7 +8,7 @@ const Color _gold = Color(0xFFD4A84B);
 const BorderRadius _radius = BorderRadius.all(Radius.circular(6));
 
 /// Edit mode controls: every display setting with a live preview in the
-/// image below. Clock and colour bar are moved by dragging them there.
+/// image below. Clock and scale are moved by dragging them there.
 class EditPanel extends StatelessWidget {
   const EditPanel({super.key, required this.controller, required this.onDone});
 
@@ -57,7 +57,7 @@ class EditPanel extends StatelessWidget {
             ],
           ),
           const Text(
-            'Drag clock and colour bar in the image to move them.',
+            'Drag clock and scale in the image to move them.',
             style: TextStyle(fontSize: 12, color: Colors.white54),
           ),
           _Section(
@@ -71,7 +71,7 @@ class EditPanel extends StatelessWidget {
               ),
               _Toggle(
                 icon: Icons.linear_scale,
-                label: 'Colour bar',
+                label: 'Scale',
                 on: l.showScale,
                 onTap: () => layout(l.copyWith(showScale: !l.showScale)),
               ),
@@ -146,7 +146,7 @@ class EditPanel extends StatelessWidget {
             ],
           ),
           _Section(
-            title: 'Colour bar',
+            title: 'Scale',
             children: <Widget>[
               for (final (ScaleStyle v, String name)
                   in const <(ScaleStyle, String)>[
@@ -162,7 +162,7 @@ class EditPanel extends StatelessWidget {
           ),
           if (c.scaleStyle == ScaleStyle.simple)
             _Section(
-              title: 'Colour bar unit location',
+              title: 'Scale unit location',
               children: <Widget>[
                 for (final (ScaleUnit v, String name)
                     in const <(ScaleUnit, String)>[

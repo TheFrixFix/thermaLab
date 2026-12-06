@@ -15,7 +15,7 @@ control to any browser in your Wi-Fi.
 
 ## Features
 
-- **Live thermal view** with centre, hottest and coldest spot, a colour scale
+- **Live thermal view** with centre, hottest and coldest spot, a scale
   and a timestamp in the picture
 - **Measurement points**: long-press to add, drag to move, drag onto the bin to
   delete (up to 8)
@@ -34,12 +34,12 @@ control to any browser in your Wi-Fi.
 - **Remote control** from the browser: set and move points, trigger the
   shutter, take photos, record video and CSV, change display settings.
   Files are always saved on the phone.
-- **Edit mode with live preview**: show or hide clock, colour bar and each
-  marker, drag clock and colour bar where you want them, rotate and mirror the
+- **Edit mode with live preview**: show or hide clock, scale and each
+  marker, drag clock and scale where you want them, rotate and mirror the
   image, choose the palette, turn the whole display for landscape use, set the
-  label outline, choose a detailed or simple colour bar
-- Fixed or automatic colour scale with a minimum span (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum span is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under Settings › Advanced, *Colour scale speed* makes it calmer or faster
-- **Temperatures in °C, °F or K** everywhere: image, colour bar, photos,
+  label outline, choose a detailed or simple scale
+- Fixed or automatic scale with a minimum span (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum span is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under Settings › Advanced, *Scale speed* makes it calmer or faster
+- **Temperatures in °C, °F or K** everywhere: image, scale, photos,
   videos, browser view, CSV log
 
 ## Supported hardware
@@ -99,7 +99,7 @@ quickly; the app re-calibrates more often, so expect a few shutter clicks.
 In the picture:
 
 - **+** centre temperature
-- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene smoothly and ignore changes below 0.2 °C, so they do not jump around on evenly warm surfaces. Their readings, like those of the centre and the points, are the mean of a 3×3 spot. All numbers on the image, including the colour bar's, change twice a second (*Text update rate* in Settings › Advanced) so they stay readable while the camera moves; a reading shows the average since its last change.
+- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene smoothly and ignore changes below 0.2 °C, so they do not jump around on evenly warm surfaces. Their readings, like those of the centre and the points, are the mean of a 3×3 spot. All numbers on the image, including the scale's, change twice a second (*Text update rate* in Settings › Advanced) so they stay readable while the camera moves; a reading shows the average since its last change.
 - **Numbered yellow discs** are your measurement points.
 
 ### Edit mode
@@ -107,19 +107,19 @@ In the picture:
 The gear with the pencil at the top right opens a panel above the image. Every
 change shows live:
 
-- **Show**: clock, colour bar, centre, max and min marker on or off
+- **Show**: clock, scale, centre, max and min marker on or off
 - **Image**: rotate in 90° steps, mirror, colour palette
-- **View**: turn the whole display (image, colour bar, clock and markers
+- **View**: turn the whole display (image, scale, clock and markers
   together) for holding the phone in landscape. Photos, videos and the browser
   get the picture in this reading direction.
 - **Label outline**: shadow, normal or thick outline around marker labels
-- **Colour bar**: *Detailed* shows five labelled temperatures on a dark plate.
+- **Scale**: *Detailed* shows five labelled temperatures on a dark plate.
   *Simple* shows only the bar with its upper and lower limit in large labels,
-  all right-aligned. For the simple bar, **Colour bar unit location** puts the
+  all right-aligned. For the simple scale, **Scale unit location** puts the
   unit (°C, °F or K) left of the bar, above, below, after both limits, or
   leaves it out.
 
-While the panel is open, drag the clock or the colour bar in the image to move
+While the panel is open, drag the clock or the scale in the image to move
 it; both snap to the edges and the centre. **Done** saves the layout,
 **Reset layout** restores the default.
 
@@ -199,8 +199,8 @@ preview line shows the resulting name. The **?** button lists all placeholders:
 
 ### Settings
 
-- **Display**: temperature unit (°C, °F or K), fixed temperature scale
-  (min/max) and minimum colour span (keeps evenly warm scenes calm instead of
+- **Display**: temperature unit (°C, °F or K), fixed scale
+  (min/max) and minimum scale span (keeps evenly warm scenes calm instead of
   showing sensor noise), both set in the chosen unit. Everything else about
   the look is in the edit mode. The unit also applies to the browser view,
   the CSV log and the known temperature in *Diagnostics*; it can be switched
