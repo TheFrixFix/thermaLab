@@ -45,7 +45,7 @@ The camera's own picture behaves the same way: with *Show the camera's own pictu
 
 Chosen: neither yet. A time to grow of 0.1 s (about 33 % of the way per frame, the hand inside the bar after about 0.35 s) was preferred on the phone over 0.05 s, so plain smoothing stays and options 1 and 2 are not needed for now.
 
-**Still to check:** how fast the P2 Pro's app adapts with its bar shown. A slow-motion phone video of both apps with the same hand movement would answer it.
+Not pursued further: the P2 Pro's app handles a hand entering the view no better than this app, so how fast it adapts is not worth measuring.
 
 ## Readouts while the camera shakes
 
