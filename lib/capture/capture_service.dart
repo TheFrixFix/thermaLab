@@ -331,8 +331,12 @@ class CaptureService extends ChangeNotifier {
     final Map<String, Object?> header = <String, Object?>{
       'w': scene.sensorWidth,
       'h': scene.sensorHeight,
-      'lo': scene.scaleLow,
-      'hi': scene.scaleHigh,
+      // The picture follows the scale every frame; the bar's printed ends
+      // change only a few times per second.
+      'lo': controller.scaleLow,
+      'hi': controller.scaleHigh,
+      'barLo': scene.scaleLow,
+      'barHi': scene.scaleHigh,
       'time': formatTimestamp(scene.timestamp),
       'markers': <Map<String, Object?>>[
         for (final SceneMarker m in scene.markers)

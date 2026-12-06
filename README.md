@@ -38,7 +38,7 @@ control to any browser in your Wi-Fi.
   marker, drag clock and colour bar where you want them, rotate and mirror the
   image, choose the palette, turn the whole display for landscape use, set the
   label outline
-- Fixed or automatic colour scale with a minimum span
+- Fixed or automatic colour scale with a minimum span (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum span is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under Settings › Advanced you can make it calmer or faster, and choose how often the numbers on screen change
 - **Temperatures in °C, °F or K** everywhere: image, colour bar, photos,
   videos, browser view, CSV log
 
@@ -99,9 +99,7 @@ quickly; the app re-calibrates more often, so expect a few shutter clicks.
 In the picture:
 
 - **+** centre temperature
-- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene
-  smoothly and ignore changes below 0.2 °C, so they do not jump around on
-  evenly warm surfaces.
+- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene smoothly and ignore changes below 0.2 °C, so they do not jump around on evenly warm surfaces. Their readings, like those of the centre and the points, are the mean of a 3×3 spot. All numbers on the image, including the colour bar's, change twice a second (adjustable in Settings › Advanced) so they stay readable while the camera moves; a reading shows the average since its last change.
 - **Numbered yellow discs** are your measurement points.
 
 ### Edit mode

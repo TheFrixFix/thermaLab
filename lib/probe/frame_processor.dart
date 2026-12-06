@@ -5,6 +5,7 @@ import '../t2s/flat_field.dart';
 import '../t2s/shutter_correction.dart';
 import '../t2s/t2s_frame.dart';
 import '../t2s/temperature_model.dart';
+import 'display_agc.dart';
 
 enum DisplaySource { temperature, correctedCounts, rawCounts }
 
@@ -63,9 +64,44 @@ typedef ScaleOptions = ({
 /// colour scale and hottest/coldest markers. Pure Dart (no Flutter, no USB)
 /// so it can be unit tested; building the picture happens in the caller.
 ///
-/// Stateful only where the result depends on earlier frames (the markers)
-/// and to keep the latest results for readers between frames.
+/// Stateful only where the result depends on earlier frames (markers,
+/// smoothed scale and readouts) and to keep the latest results for readers
+/// between frames.
 class FrameProcessor {
+  FrameProcessor({double Function()? clock})
+    : _clock = clock ?? _stopwatchSeconds();
+
+  static double Function() _stopwatchSeconds() {
+    final Stopwatch w = Stopwatch()..start();
+    return () => w.elapsedMicroseconds / 1e6;
+  }
+
+  /// Seconds since some fixed start; frame spacing for the smoothing.
+  final double Function() _clock;
+  double? _lastTime;
+
+  /// The colour scale over time.
+  final DisplayAgc displayAgc = DisplayAgc();
+
+  /// The numbers as printed on screen, see [PrintedNumbers].
+  late final PrintedNumbers _printed = PrintedNumbers(clock: _clock);
+  double printedMin = double.nan;
+  double printedMax = double.nan;
+  double printedCentre = double.nan;
+  double printedScaleLow = 0;
+  double printedScaleHigh = 1;
+
+  /// Printed temperatures of the spots passed to [process], by id.
+  final Map<int, double> printedSpots = <int, double>{};
+
+  /// Temperatures of the spots passed to [process] in the latest frame.
+  final Map<int, double> spotTemps = <int, double>{};
+
+  /// Hottest/coldest reading of the latest frame (3x3 means), in °C;
+  /// what the bar's ends aim at.
+  double rawMinTemp = double.nan;
+  double rawMaxTemp = double.nan;
+
   /// A new hottest/coldest pixel takes over only if it beats the current
   /// one by this much.
   static const double markerHysteresis = 0.2;
@@ -102,11 +138,20 @@ class FrameProcessor {
     processedCounts = null;
     table = null;
     stats = null;
+    _lastTime = null;
+    displayAgc.reset();
+    _printed.clear();
+    spotTemps.clear();
+    printedSpots.clear();
   }
 
   /// Processes one frame and returns the counts to draw and whether to
   /// colour them by temperature over [scaleLow]..[scaleHigh] (else by
   /// counts, auto-ranged).
+  ///
+  /// [agc] decides how the scale follows the scene and how often the
+  /// printed numbers change; [spots] are extra readouts (measurement
+  /// points by id), see [spotTemps] and [printedSpots].
   ({Uint16List shown, bool byTemperature}) process(
     T2sFrame f, {
     required ModelSettings settings,
@@ -117,7 +162,14 @@ class FrameProcessor {
     required (int, int)? point,
     required DisplaySource displaySource,
     required ScaleOptions scale,
+    AgcParams agc = const AgcParams(),
+    Map<int, (int, int)> spots = const <int, (int, int)>{},
   }) {
+    final double now = _clock();
+    final double dt = _lastTime == null
+        ? 0
+        : (now - _lastTime!).clamp(0.0, 0.5).toDouble();
+    _lastTime = now;
     final TemperatureTable t = tableFor(f, settings);
     table = t;
     final bool useCorrection =
@@ -154,8 +206,6 @@ class FrameProcessor {
     final int n = f.width * f.height;
     int minC = 1 << 30;
     int maxC = -1;
-    int minI = 0;
-    int maxI = 0;
     double sum = 0;
     double sumSq = 0;
     final Uint32List histogram = Uint32List(kTableSize);
@@ -164,21 +214,22 @@ class FrameProcessor {
       histogram[v]++;
       sum += v;
       sumSq += v.toDouble() * v;
-      if (v < minC) {
-        minC = v;
-        minI = i;
-      }
-      if (v > maxC) {
-        maxC = v;
-        maxI = i;
-      }
+      if (v < minC) minC = v;
+      if (v > maxC) maxC = v;
     }
     final double mean = sum / n;
     final double std = math.sqrt(math.max(0, sumSq / n - mean * mean));
 
-    // Robust display range: 0.5 % / 99.5 % percentiles of the counts.
+    // Robust count range, for the scale of the count displays.
     final int lowCount = percentile(histogram, n, 0.005);
     final int highCount = percentile(histogram, n, 0.995);
+
+    // Hottest/coldest reading: 3x3 mean, the same spot size as points.
+    final b = boxExtremes(counts, f.width, f.height);
+    final int hotI = b.maxIndex;
+    final int coldI = b.minIndex;
+    rawMinTemp = t.lookup(b.minCount);
+    rawMaxTemp = t.lookup(b.maxCount);
 
     final (int, int) center = (f.width ~/ 2, f.height ~/ 2);
     final int centerCount = spotCount(counts, f.width, f.height, center);
@@ -190,20 +241,36 @@ class FrameProcessor {
     final bool showTemp =
         displaySource == DisplaySource.temperature &&
         !t.lookup(centerCount).isNaN;
-    double low = t.lookup(lowCount);
-    double high = t.lookup(highCount);
-    if (low > high) (low, high) = (high, low);
     if (scale.fixedScale && scale.fixedMax > scale.fixedMin) {
-      low = scale.fixedMin;
-      high = scale.fixedMax;
-    } else if (high - low < scale.minSpan) {
-      final double mid = (high + low) / 2;
-      low = mid - scale.minSpan / 2;
-      high = mid + scale.minSpan / 2;
+      scaleLow = scale.fixedMin;
+      scaleHigh = scale.fixedMax;
+      displayAgc.reset();
+    } else if (rawMinTemp.isNaN || rawMaxTemp.isNaN) {
+      // Keep the last scale; without one, let NaN show as before.
+      if (!displayAgc.initialised) {
+        scaleLow = rawMinTemp;
+        scaleHigh = rawMaxTemp;
+      }
+    } else {
+      final (double lo, double hi) = displayAgc.update(
+        rawMinTemp,
+        rawMaxTemp,
+        dt,
+        agc,
+        minSpan: scale.minSpan,
+        pad: agc.headroom,
+      );
+      scaleLow = lo;
+      scaleHigh = hi;
     }
-    scaleLow = low;
-    scaleHigh = high;
-    _trackExtremes(counts, f.width, t, maxI, minI);
+    _trackExtremes(counts, f.width, t, hotI, coldI);
+
+    final double centerTemp = t.lookup(centerCount);
+    spotTemps.clear();
+    spots.forEach((int id, (int, int) at) {
+      spotTemps[id] = t.lookup(spotCount(counts, f.width, f.height, at));
+    });
+    _print(agc, centerTemp, fixedScale: scale.fixedScale);
 
     stats = FrameStats(
       minCount: minC,
@@ -211,24 +278,55 @@ class FrameProcessor {
       meanCount: mean,
       stdDev: std,
       centerCount: centerCount,
-      minTemp: t.lookup(minC),
-      maxTemp: t.lookup(maxC),
-      centerTemp: t.lookup(centerCount),
+      minTemp: rawMinTemp,
+      maxTemp: rawMaxTemp,
+      centerTemp: centerTemp,
       centerTempAlt: alt.lookup(centerCount),
       pointTempAlt: pointCount == null ? null : alt.lookup(pointCount),
       pointCount: pointCount,
-      pointTemp: pointCount == null ? null : t.lookup(pointCount),
-      hottest: (maxI % f.width, maxI ~/ f.width),
-      coldest: (minI % f.width, minI ~/ f.width),
+      pointTemp: pointCount == null
+          ? null
+          : t.lookup(pointCount),
+      hottest: (hotI % f.width, hotI ~/ f.width),
+      coldest: (coldI % f.width, coldI ~/ f.width),
       nanCount: t.nanCount,
-      scaleLow: showTemp ? low : lowCount.toDouble(),
-      scaleHigh: showTemp ? high : highCount.toDouble(),
+      scaleLow: showTemp ? scaleLow : lowCount.toDouble(),
+      scaleHigh: showTemp ? scaleHigh : highCount.toDouble(),
     );
 
     final Uint16List shown = displaySource == DisplaySource.rawCounts
         ? f.counts
         : counts;
     return (shown: shown, byTemperature: showTemp);
+  }
+
+  /// Feeds this frame's readouts and colour bar ends to [_printed]. A fixed
+  /// scale is the user's own and shows at once.
+  void _print(AgcParams agc, double centerTemp, {required bool fixedScale}) {
+    final double rate = agc.readoutRate;
+    printedMin = _printed.update(#coldest, rawMinTemp, rate);
+    printedMax = _printed.update(#hottest, rawMaxTemp, rate);
+    printedCentre = _printed.update(#centre, centerTemp, rate);
+    printedSpots.clear();
+    spotTemps.forEach((int id, double v) {
+      printedSpots[id] = _printed.update(('spot', id), v, rate);
+    });
+    _printed.retain(
+      (Object k) => k is! (String, int) || spotTemps.containsKey(k.$2),
+    );
+    final double scaleRate = fixedScale ? 0 : agc.scaleRate;
+    printedScaleLow = _printed.update(
+      #scaleLow,
+      scaleLow,
+      scaleRate,
+      average: false,
+    );
+    printedScaleHigh = _printed.update(
+      #scaleHigh,
+      scaleHigh,
+      scaleRate,
+      average: false,
+    );
   }
 
   /// Moves the hottest/coldest markers: a new extreme only takes over when

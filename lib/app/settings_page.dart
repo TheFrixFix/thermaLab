@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../capture/capture_service.dart';
+import '../probe/display_agc.dart' show ScaleSpeed;
 import '../probe/probe_controller.dart';
 import '../probe/probe_page.dart';
 import '../overlay/overlay_engine.dart';
@@ -306,6 +307,51 @@ class SettingsPage extends StatelessWidget {
               ),
             ],
             const _Section('Advanced'),
+            ListTile(
+              enabled: !c.fixedScale,
+              title: const Text('Colour scale speed'),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SegmentedButton<ScaleSpeed>(
+                  showSelectedIcon: false,
+                  segments: const <ButtonSegment<ScaleSpeed>>[
+                    ButtonSegment<ScaleSpeed>(
+                      value: ScaleSpeed.calm,
+                      label: Text('Calm'),
+                    ),
+                    ButtonSegment<ScaleSpeed>(
+                      value: ScaleSpeed.normal,
+                      label: Text('Normal'),
+                    ),
+                    ButtonSegment<ScaleSpeed>(
+                      value: ScaleSpeed.fast,
+                      label: Text('Fast'),
+                    ),
+                  ],
+                  selected: <ScaleSpeed>{c.scaleSpeed},
+                  onSelectionChanged: c.fixedScale
+                      ? null
+                      : (Set<ScaleSpeed> v) => c.setScaleSpeed(v.first),
+                ),
+              ),
+            ),
+            ListTile(
+              title: const Text('Number updates per second'),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SegmentedButton<double>(
+                  showSelectedIcon: false,
+                  segments: const <ButtonSegment<double>>[
+                    ButtonSegment<double>(value: 1, label: Text('1')),
+                    ButtonSegment<double>(value: 2, label: Text('2')),
+                    ButtonSegment<double>(value: 5, label: Text('5')),
+                  ],
+                  selected: <double>{c.numberRate},
+                  onSelectionChanged: (Set<double> v) =>
+                      c.setNumberRate(v.first),
+                ),
+              ),
+            ),
             ListTile(
               title: const Text('Diagnostics'),
               subtitle: const Text(

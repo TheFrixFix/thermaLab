@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../render/palette.dart';
 import '../render/scene_layout.dart';
 import '../t2s/temperature_unit.dart';
+import 'display_agc.dart';
 import 'frame_processor.dart';
 
 /// Display settings (how the picture and its overlays look) and their
@@ -28,7 +29,15 @@ class ViewSettings {
 
   /// Smallest temperature span the colour scale is stretched over, so a
   /// uniform scene does not turn into colourful sensor noise.
-  double minSpan = 10.0;
+  double minSpan = defaultMinSpan;
+  static const double defaultMinSpan = 5;
+
+  /// How fast the automatic colour scale follows the scene.
+  ScaleSpeed scaleSpeed = ScaleSpeed.normal;
+
+  /// How many times per second the numbers on screen may change.
+  double numberRate = defaultNumberRate;
+  static const double defaultNumberRate = 2;
 
   /// Fixed colour scale instead of following the scene.
   bool fixedScale = false;
@@ -62,10 +71,19 @@ class ViewSettings {
     minSpan: minSpan,
   );
 
+  /// The display AGC as set by the user.
+  AgcParams get agc => AgcParams.fromSettings(scaleSpeed, numberRate);
+
   /// Reads the saved settings; the caller notifies.
   void load(SharedPreferences prefs) {
     quarterTurns = prefs.getInt('quarterTurns') ?? 1;
-    minSpan = prefs.getDouble('minSpan') ?? 10.0;
+    minSpan = prefs.getDouble('minSpan') ?? defaultMinSpan;
+    scaleSpeed = enumByName(
+      ScaleSpeed.values,
+      prefs.getString('scaleSpeed'),
+      ScaleSpeed.normal,
+    );
+    numberRate = prefs.getDouble('numberRate') ?? defaultNumberRate;
     fixedScale = prefs.getBool('fixedScale') ?? false;
     fixedMin = prefs.getDouble('fixedMin') ?? 15;
     fixedMax = prefs.getDouble('fixedMax') ?? 40;
@@ -203,6 +221,20 @@ class ViewSettings {
     notify();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('minSpan', value);
+  }
+
+  Future<void> setScaleSpeed(ScaleSpeed value) async {
+    scaleSpeed = value;
+    notify();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setString('scaleSpeed', value.name);
+  }
+
+  Future<void> setNumberRate(double value) async {
+    numberRate = value;
+    notify();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('numberRate', value);
   }
 
   void setDisplaySource(DisplaySource source) {

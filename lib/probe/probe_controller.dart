@@ -18,6 +18,7 @@ import '../t2s/temperature_model.dart';
 import '../t2s/temperature_unit.dart';
 import 'calibration_store.dart';
 import 'camera_connection.dart';
+import 'display_agc.dart';
 import 'frame_processor.dart';
 import 'measure_point.dart';
 import 'probe_state.dart';
@@ -268,6 +269,21 @@ class ProbeController extends ChangeNotifier {
   /// Temperature of the 3x3 neighbourhood around a sensor pixel.
   double? temperatureAt(int x, int y) => _processor.temperatureAt(frame, x, y);
 
+  /// The coldest, hottest and centre readings as printed on screen: they
+  /// change a few times per second, to the mean of the frames in between.
+  double get printedMin => _processor.printedMin;
+  double get printedMax => _processor.printedMax;
+  double get printedCentre => _processor.printedCentre;
+
+  /// The colour bar's ends as printed: they change a few times per second,
+  /// while the picture follows the scale every frame.
+  (double, double) get printedScale =>
+      (_processor.printedScaleLow, _processor.printedScaleHigh);
+
+  /// Reading of a measurement point as printed on screen.
+  double? pointTemperature(MeasurePoint p) =>
+      _processor.printedSpots[p.id] ?? temperatureAt(p.x, p.y);
+
   /// Per-pixel temperatures of the latest frame in 1/50 °C (sensor
   /// orientation), -32768 where the model has no value. Used by the web
   /// viewer, which colours the image itself.
@@ -320,6 +336,12 @@ class ProbeController extends ChangeNotifier {
       _view.setLayout(value, persist: persist);
 
   Future<void> setMinSpan(double value) => _view.setMinSpan(value);
+
+  ScaleSpeed get scaleSpeed => _view.scaleSpeed;
+  Future<void> setScaleSpeed(ScaleSpeed value) => _view.setScaleSpeed(value);
+
+  double get numberRate => _view.numberRate;
+  Future<void> setNumberRate(double value) => _view.setNumberRate(value);
 
   void setDisplaySource(DisplaySource source) =>
       _view.setDisplaySource(source);
@@ -438,6 +460,10 @@ class ProbeController extends ChangeNotifier {
       point: point,
       displaySource: displaySource,
       scale: _view.scale,
+      agc: _view.agc,
+      spots: <int, (int, int)>{
+        for (final MeasurePoint p in _points.points) p.id: (p.x, p.y),
+      },
     );
 
     if (framesReceived % 75 == 0) {

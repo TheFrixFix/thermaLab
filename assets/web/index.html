@@ -553,7 +553,7 @@ function drawScale(h, unit, layout) {
   const barW = 9 * unit, barH = Math.min(r.h * 0.42, 170 * unit);
   const ticks = 5, size = 10.5 * unit, unitSize = 10 * unit;
   ctx.font = `500 ${size}px system-ui, sans-serif`;
-  const U = tu(), hi = U.from(h.hi), lo = U.from(h.lo);
+  const U = tu(), hi = U.from(h.barHi ?? h.hi), lo = U.from(h.barLo ?? h.lo);
   const labels = [];
   for (let i = 0; i < ticks; i++) labels.push((hi - (hi - lo) * i / (ticks - 1)).toFixed(1));
   const lw = Math.max(...labels.map((l) => ctx.measureText(l).width));
