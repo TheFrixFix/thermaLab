@@ -331,7 +331,7 @@ class CaptureService extends ChangeNotifier {
     final Map<String, Object?> header = <String, Object?>{
       'w': scene.sensorWidth,
       'h': scene.sensorHeight,
-      // The picture follows the scale every frame; the bar's printed ends
+      // The picture follows the scale every frame; the scale's printed ends
       // change only a few times per second.
       'lo': controller.scaleLow,
       'hi': controller.scaleHigh,

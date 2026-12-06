@@ -79,6 +79,8 @@ class SceneData {
     this.layout = const SceneLayout(),
     this.editing = false,
     this.labelOutline = 1,
+    this.scaleStyle = ScaleStyle.detailed,
+    this.scaleUnit = ScaleUnit.side,
     this.mirror = false,
     this.overlay,
   });
@@ -101,7 +103,7 @@ class SceneData {
   /// Index into [markers] that is being dragged, drawn emphasised.
   final int? highlightedMarker;
 
-  /// Visibility and position of clock, colour scale and markers.
+  /// Visibility and position of clock, scale and markers.
   final SceneLayout layout;
 
   /// Layout edit mode: movable elements get an outline.
@@ -109,6 +111,10 @@ class SceneData {
 
   /// Outline around marker labels: 0 shadow only, 1 normal, 2 thick.
   final int labelOutline;
+
+  /// Look of the scale and where the simple one shows its unit.
+  final ScaleStyle scaleStyle;
+  final ScaleUnit scaleUnit;
 
   /// Thermal image flipped horizontally after rotation.
   final bool mirror;
@@ -131,6 +137,8 @@ class SceneData {
     layout: layout,
     editing: editing,
     labelOutline: labelOutline,
+    scaleStyle: scaleStyle,
+    scaleUnit: scaleUnit,
     mirror: mirror,
     overlay: overlay ?? this.overlay,
   );
@@ -456,31 +464,39 @@ _ScaleGeometry _scaleGeometry(Size size, SceneData data) {
   return _ScaleGeometry(plate, bar, labels, unitLabel);
 }
 
-/// Box of the colour scale for the given output size.
-Rect scaleRect(Size size, SceneData data) => _scaleGeometry(size, data).plate;
+/// Box of the scale for the given output size.
+Rect scaleRect(Size size, SceneData data) =>
+    data.scaleStyle == ScaleStyle.simple
+    ? _simpleScaleGeometry(size, data).box
+    : _scaleGeometry(size, data).plate;
+
+/// Palette gradient from hot (top) to cold (bottom) filling [bar].
+Paint _barPaint(Rect bar, Palette palette) {
+  final List<Color> colors = <Color>[
+    for (int i = 255; i >= 0; i -= 17) Color(_rgbaToArgb(palette.rgba[i])),
+    Color(_rgbaToArgb(palette.rgba[0])),
+  ];
+  return Paint()
+    ..shader = ui.Gradient.linear(
+      bar.topCenter,
+      bar.bottomCenter,
+      colors,
+      <double>[for (int i = 0; i < colors.length; i++) i / (colors.length - 1)],
+    );
+}
 
 void _paintScale(Canvas canvas, Size size, SceneData data, double unit) {
+  if (data.scaleStyle == ScaleStyle.simple) {
+    _paintSimpleScale(canvas, size, data, unit);
+    return;
+  }
   final _ScaleGeometry g = _scaleGeometry(size, data);
   final Rect bar = g.bar;
   canvas.drawRRect(
     RRect.fromRectAndRadius(g.plate, Radius.circular(5 * unit)),
     Paint()..color = const Color(0x66000000),
   );
-
-  final List<Color> colors = <Color>[
-    for (int i = 255; i >= 0; i -= 17) Color(_rgbaToArgb(data.palette.rgba[i])),
-    Color(_rgbaToArgb(data.palette.rgba[0])),
-  ];
-  canvas.drawRect(
-    bar,
-    Paint()
-      ..shader = ui.Gradient.linear(
-        bar.topCenter,
-        bar.bottomCenter,
-        colors,
-        <double>[for (int i = 0; i < colors.length; i++) i / (colors.length - 1)],
-      ),
-  );
+  canvas.drawRect(bar, _barPaint(bar, data.palette));
   canvas.drawRect(
     bar,
     Paint()
@@ -511,6 +527,164 @@ void _paintScale(Canvas canvas, Size size, SceneData data, double unit) {
       bar.top - 2 * unit - g.unitLabel.height,
     ),
   );
+}
+
+/// A text on a dark plate with slightly rounded corners, as used by the
+/// simple scale. Corners that meet the bar are square.
+class _Pill {
+  _Pill(
+    this.text,
+    this.rect,
+    this.radius, {
+    this.squareTopRight = false,
+    this.squareBottomRight = false,
+  });
+  final TextPainter text;
+  final Rect rect;
+  final double radius;
+  final bool squareTopRight;
+  final bool squareBottomRight;
+
+  void paint(Canvas canvas) {
+    final Radius r = Radius.circular(radius);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        rect,
+        topLeft: r,
+        bottomLeft: r,
+        topRight: squareTopRight ? Radius.zero : r,
+        bottomRight: squareBottomRight ? Radius.zero : r,
+      ),
+      Paint()..color = const Color(0xB3000000),
+    );
+    text.paint(canvas, rect.center - Offset(text.width / 2, text.height / 2));
+  }
+}
+
+class _SimpleScaleGeometry {
+  _SimpleScaleGeometry(this.box, this.bar, this.high, this.low, this.unit);
+  final Rect box;
+  final Rect bar;
+  final _Pill high;
+  final _Pill low;
+
+  /// Unit plate, null when the unit is inside the limits or hidden.
+  final _Pill? unit;
+}
+
+/// Simple scale: the bar between its upper and lower limit, each on a
+/// plate, and the unit where [SceneData.scaleUnit] puts it. Everything is
+/// right-aligned, so a unit beside the bar uses the room under the wider
+/// limit plates and sits flush against the bar.
+_SimpleScaleGeometry _simpleScaleGeometry(Size size, SceneData data) {
+  final double u = _unit(size);
+  final ScaleUnit where = data.scaleUnit;
+  final bool inPills = where == ScaleUnit.inPills;
+  final TemperatureUnit tu = data.temperatureUnit;
+  final String suffix = inPills ? tu.symbol : '';
+  // Limits without the unit have room to be larger.
+  final double limitSize = (inPills ? 13 : 15.5) * u;
+  TextPainter limit(double v) => _text(
+    '${tu.fromCelsius(v).toStringAsFixed(1)}$suffix',
+    limitSize,
+    Colors.white,
+    weight: FontWeight.w600,
+  );
+  final TextPainter highText = limit(data.scaleHigh);
+  final TextPainter lowText = limit(data.scaleLow);
+  final TextPainter? unitText = inPills || where == ScaleUnit.hidden
+      ? null
+      : _text(tu.symbol, 14 * u, Colors.white, weight: FontWeight.w600);
+
+  // Same padding for limits and unit.
+  final double padX = 4.8 * u;
+  final double padY = 2.5 * u;
+  final double gap = 3 * u;
+  final double radius = 3 * u;
+  final double pillW = math.max(highText.width, lowText.width) + 2 * padX;
+  final double pillH = highText.height + 2 * padY;
+  final Size unitPill = unitText == null
+      ? Size.zero
+      : Size(unitText.width + 2 * padX, unitText.height + 2 * padY);
+  final double barW = 12 * u;
+  final double barH = math.min(size.height * 0.44, 180 * u);
+
+  final double w = math.max(
+    pillW,
+    where == ScaleUnit.side
+        ? barW + unitPill.width
+        : math.max(barW, unitPill.width),
+  );
+  final double above = where == ScaleUnit.above ? unitPill.height + gap : 0;
+  final double below = where == ScaleUnit.below ? unitPill.height + gap : 0;
+  // The limit plates touch the bar.
+  final double h = above + pillH + barH + pillH + below;
+
+  final Rect box = _place(size, data.layout.scalePos, w, h, 6 * u);
+  final double right = box.right;
+  final Rect highRect = Rect.fromLTWH(
+    right - pillW,
+    box.top + above,
+    pillW,
+    pillH,
+  );
+  final Rect bar = Rect.fromLTWH(
+    right - barW,
+    highRect.bottom,
+    barW,
+    barH,
+  );
+  final Rect lowRect = Rect.fromLTWH(
+    right - pillW,
+    bar.bottom,
+    pillW,
+    pillH,
+  );
+  _Pill? unitPillAt(double rightEdge, double centreY, {bool atBar = false}) =>
+      unitText == null
+      ? null
+      : _Pill(
+          unitText,
+          Rect.fromLTWH(
+            rightEdge - unitPill.width,
+            centreY - unitPill.height / 2,
+            unitPill.width,
+            unitPill.height,
+          ),
+          radius,
+          squareTopRight: atBar,
+          squareBottomRight: atBar,
+        );
+  final _Pill? unitP = switch (where) {
+    ScaleUnit.side => unitPillAt(bar.left, bar.center.dy, atBar: true),
+    ScaleUnit.above => unitPillAt(right, box.top + unitPill.height / 2),
+    ScaleUnit.below => unitPillAt(right, box.bottom - unitPill.height / 2),
+    ScaleUnit.inPills || ScaleUnit.hidden => null,
+  };
+  return _SimpleScaleGeometry(
+    box,
+    bar,
+    _Pill(highText, highRect, radius, squareBottomRight: true),
+    _Pill(lowText, lowRect, radius, squareTopRight: true),
+    unitP,
+  );
+}
+
+void _paintSimpleScale(Canvas canvas, Size size, SceneData data, double unit) {
+  final _SimpleScaleGeometry g = _simpleScaleGeometry(size, data);
+  canvas.drawRect(g.bar, _barPaint(g.bar, data.palette));
+  // The border lies inside the bar, so its outer edge lines up with the
+  // plates instead of sticking out by half the stroke.
+  canvas.drawRect(
+    g.bar.deflate(0.5 * unit),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1 * unit
+      ..color = const Color(0x80000000),
+  );
+  g.high.paint(canvas);
+  g.low.paint(canvas);
+  g.unit?.paint(canvas);
 }
 
 int _rgbaToArgb(int v) =>

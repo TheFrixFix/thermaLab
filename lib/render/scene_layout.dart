@@ -80,6 +80,15 @@ class SceneLayout {
   );
 }
 
+/// Look of the scale: five labelled ticks on a plate, or only the bar
+/// with its lower and upper limit.
+enum ScaleStyle { detailed, simple }
+
+/// Where the simple scale shows the unit: left of the bar halfway up,
+/// above the upper limit, below the lower limit, after both limits, or not
+/// at all. Leaving it out of the limits lets them be drawn larger.
+enum ScaleUnit { side, above, below, inPills, hidden }
+
 /// The enum value called [name], or [fallback] for unknown names.
 T enumByName<T extends Enum>(List<T> values, Object? name, T fallback) =>
     values.where((T v) => v.name == name).firstOrNull ?? fallback;

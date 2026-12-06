@@ -1,4 +1,4 @@
-// Pins the frame processing (statistics, colour scale, spot averaging,
+// Pins the frame processing (statistics, scale, spot averaging,
 // marker hysteresis) that used to live in ProbeController.
 
 import 'dart:typed_data';
@@ -118,7 +118,7 @@ void main() {
     });
   });
 
-  group('colour scale', () {
+  group('scale', () {
     test('robust range widened to the minimum span', () {
       final FrameProcessor p = FrameProcessor();
       final ({Uint16List shown, bool byTemperature}) r = run(p, ramp());

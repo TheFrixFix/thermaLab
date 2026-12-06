@@ -27,19 +27,19 @@ class ViewSettings {
   /// Clockwise quarter turns applied to the displayed image.
   int quarterTurns = 1;
 
-  /// Smallest temperature span the colour scale is stretched over, so a
+  /// Smallest temperature span the scale is stretched over, so a
   /// uniform scene does not turn into colourful sensor noise.
   double minSpan = defaultMinSpan;
   static const double defaultMinSpan = 5;
 
-  /// How fast the automatic colour scale follows the scene.
+  /// How fast the automatic scale follows the scene.
   ScaleSpeed scaleSpeed = ScaleSpeed.normal;
 
   /// How many times per second the numbers on screen may change.
   double numberRate = defaultNumberRate;
   static const double defaultNumberRate = 2;
 
-  /// Fixed colour scale instead of following the scene.
+  /// Fixed scale instead of following the scene.
   bool fixedScale = false;
   double fixedMin = 15;
   double fixedMax = 40;
@@ -57,6 +57,10 @@ class ViewSettings {
 
   /// Outline around marker labels: 0 shadow only, 1 normal, 2 thick.
   int labelOutline = 1;
+
+  /// Look of the scale and, for the simple one, where its unit sits.
+  ScaleStyle scaleStyle = ScaleStyle.detailed;
+  ScaleUnit scaleUnit = ScaleUnit.side;
 
   /// Apply the lens shading correction, if one was measured.
   bool flatFieldEnabled = true;
@@ -100,6 +104,16 @@ class ViewSettings {
               ? SceneLayout.fromTimestampCorner(oldCorner)
               : const SceneLayout());
     labelOutline = prefs.getInt('labelOutline') ?? 1;
+    scaleStyle = enumByName(
+      ScaleStyle.values,
+      prefs.getString('scaleStyle'),
+      ScaleStyle.detailed,
+    );
+    scaleUnit = enumByName(
+      ScaleUnit.values,
+      prefs.getString('scaleUnit'),
+      ScaleUnit.side,
+    );
     mirror = prefs.getBool('mirror') ?? false;
     viewTurns = prefs.getInt('viewTurns') ?? 0;
     flatFieldEnabled = prefs.getBool('flatFieldEnabled') ?? true;
@@ -124,6 +138,8 @@ class ViewSettings {
     'temperatureUnit': temperatureUnit.name,
     'layout': layout.toJson(),
     'labelOutline': labelOutline,
+    'scaleStyle': scaleStyle.name,
+    'scaleUnit': scaleUnit.name,
     'autoShutter': autoShutter,
     'mirror': mirror,
     'flatField': flatFieldEnabled,
@@ -185,6 +201,12 @@ class ViewSettings {
         if (v == null) return;
         labelOutline = v.clamp(0, 2);
         await prefs.setInt('labelOutline', labelOutline);
+      case 'scaleStyle':
+        scaleStyle = enumByName(ScaleStyle.values, value, scaleStyle);
+        await prefs.setString('scaleStyle', scaleStyle.name);
+      case 'scaleUnit':
+        scaleUnit = enumByName(ScaleUnit.values, value, scaleUnit);
+        await prefs.setString('scaleUnit', scaleUnit.name);
       case 'autoShutter':
         if (value is bool) await setAutoShutter(value);
         return;

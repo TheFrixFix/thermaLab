@@ -1,4 +1,4 @@
-// Pins the display AGC (colour scale and printed numbers) in display_agc.dart.
+// Pins the display AGC (scale and printed numbers) in display_agc.dart.
 
 import 'dart:math' as math;
 

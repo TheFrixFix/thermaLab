@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// How fast the automatic colour scale follows the scene: the user's
+/// How fast the automatic scale follows the scene: the user's
 /// choice in the settings, as the time constants of [AgcParams]. Normal is
 /// the tested default; calm moves less with a hand passing the edge of the
 /// view, fast follows like the camera's own gain control.
@@ -15,7 +15,7 @@ enum ScaleSpeed {
   final double tauShrink;
 }
 
-/// The parameters of the display AGC: the automatic colour scale, linear
+/// The parameters of the display AGC: the automatic scale, linear
 /// between the hottest and coldest 3x3 mean, and how often the printed
 /// numbers change. Times in seconds and temperatures in °C, so the
 /// behaviour does not depend on the frame rate. The minimum span is the
@@ -64,12 +64,12 @@ class AgcParams {
   /// since the last change, so they stay readable and calm.
   final double readoutRate;
 
-  /// The colour bar's printed numbers change at most this many times per
+  /// The scale's printed numbers change at most this many times per
   /// second.
   final double scaleRate;
 }
 
-/// Smooths a range (a colour bar's ends) over time. Each end follows its
+/// Smooths a range (a scale's ends) over time. Each end follows its
 /// per-frame target on its own with plain exponential smoothing, with its
 /// own time constant outwards and inwards, and waits inside a deadband.
 class DisplayAgc {
@@ -147,7 +147,7 @@ class _End {
 /// The numbers printed on screen. Each changes at most a given number of
 /// times per second, however fast the value behind it moves: readouts to
 /// the mean of the frames since their last change, which also calms the
-/// sensor noise, the colour bar's ends to their latest value so they
+/// sensor noise, the scale's ends to their latest value so they
 /// match the colours. Fed once per frame; logs and exports keep every
 /// frame's own value.
 class PrintedNumbers {

@@ -309,7 +309,7 @@ class SettingsPage extends StatelessWidget {
             const _Section('Advanced'),
             ListTile(
               enabled: !c.fixedScale,
-              title: const Text('Colour scale speed'),
+              title: const Text('Scale speed'),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -349,7 +349,7 @@ class SettingsPage extends StatelessWidget {
                 children: <Widget>[
                   const Text(
                     'How many times per second the temperatures on the '
-                    'image and the colour bar\'s numbers update.',
+                    'image and the scale\'s numbers update.',
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<double>(
@@ -431,7 +431,7 @@ Future<void> measureLensShading(BuildContext context, ProbeController c) async {
   }
 }
 
-/// Temperature unit, fixed scale and minimum colour span. The scale
+/// Temperature unit, fixed scale and minimum scale span. The scale
 /// settings are stored in °C and shown and set in the chosen unit.
 class _TemperatureSettings extends StatelessWidget {
   const _TemperatureSettings(this.c);
@@ -469,7 +469,7 @@ class _TemperatureSettings extends StatelessWidget {
           ),
         ),
         SwitchListTile(
-          title: const Text('Fixed temperature scale'),
+          title: const Text('Fixed scale'),
           subtitle: Text(
             c.fixedScale
                 ? '${unit.fromCelsius(c.fixedMin).toStringAsFixed(0)} … '
@@ -504,7 +504,7 @@ class _TemperatureSettings extends StatelessWidget {
           ),
         ListTile(
           enabled: !c.fixedScale,
-          title: const Text('Minimum colour span'),
+          title: const Text('Minimum scale span'),
           subtitle: Text(
             'The scale never gets narrower than '
             '${unit.formatSpan(c.minSpan, digits: 0)}, so evenly warm scenes '
