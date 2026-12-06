@@ -139,18 +139,6 @@ class SheetTabContent extends StatelessWidget {
           label: const Text('Move clock and scale'),
         ),
       ),
-      const _Sub('Temperature unit'),
-      _Pad(
-        _Seg<TemperatureUnit>(
-          values: <(TemperatureUnit, String)>[
-            for (final TemperatureUnit u in TemperatureUnit.values)
-              (u, u.symbol),
-          ],
-          selected: c.temperatureUnit,
-          onSelect: (TemperatureUnit v) =>
-              c.applySetting('temperatureUnit', v.name),
-        ),
-      ),
       const _Sub('Orientation'),
       _Pad(
         IntrinsicHeight(
@@ -218,6 +206,19 @@ class SheetTabContent extends StatelessWidget {
   List<Widget> _scale() {
     final ProbeController c = controller;
     return <Widget>[
+      const _Sub('Temperature unit'),
+      _Pad(
+        _Seg<TemperatureUnit>(
+          values: <(TemperatureUnit, String)>[
+            for (final TemperatureUnit u in TemperatureUnit.values)
+              (u, u.symbol),
+          ],
+          selected: c.temperatureUnit,
+          onSelect: (TemperatureUnit v) =>
+              c.applySetting('temperatureUnit', v.name),
+        ),
+      ),
+      const _Rule(),
       const _Sub('Range'),
       _Pad(
         _Seg<bool>(
