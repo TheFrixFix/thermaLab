@@ -70,7 +70,7 @@ class EditPanel extends StatelessWidget {
                 onTap: () => layout(l.copyWith(showClock: !l.showClock)),
               ),
               _Toggle(
-                icon: Icons.linear_scale,
+                icon: Icons.thermostat,
                 label: 'Scale',
                 on: l.showScale,
                 onTap: () => layout(l.copyWith(showScale: !l.showScale)),
