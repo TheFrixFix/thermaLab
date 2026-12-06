@@ -313,6 +313,7 @@ class ProbeController extends ChangeNotifier {
   TemperatureUnit get temperatureUnit => _view.temperatureUnit;
   SceneLayout get layout => _view.layout;
   int get viewTurns => _view.viewTurns;
+  int get pictureTurns => _view.pictureTurns;
   int get labelOutline => _view.labelOutline;
   ScaleStyle get scaleStyle => _view.scaleStyle;
   ScaleUnit get scaleUnit => _view.scaleUnit;

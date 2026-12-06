@@ -264,16 +264,19 @@ function displayToSensor(a, b, q, mirror) {
   }
   return [a, b];
 }
+// Turns of the picture as drawn here: the phone's reading orientation, so the
+// browser matches its photos and videos (quarterTurns is the phone's setting).
+function turnsOf(s) { return s.pictureTurns; }
 function markerXY(x, y) {
   const h = frame.h, r = imageRect;
-  const [a, b] = sensorToDisplay((x + 0.5) / h.w, (y + 0.5) / h.h, h.settings.quarterTurns, h.settings.mirror);
+  const [a, b] = sensorToDisplay((x + 0.5) / h.w, (y + 0.5) / h.h, turnsOf(h.settings), h.settings.mirror);
   return [r.x + a * r.w, r.y + b * r.h];
 }
 function toSensor(px, py) {
   const h = frame.h, r = imageRect;
   const a = Math.min(Math.max((px - r.x) / r.w, 0), 1);
   const b = Math.min(Math.max((py - r.y) / r.h, 0), 1);
-  const [u, v] = displayToSensor(a, b, h.settings.quarterTurns, h.settings.mirror);
+  const [u, v] = displayToSensor(a, b, turnsOf(h.settings), h.settings.mirror);
   return [Math.min(h.w - 1, Math.floor(u * h.w)), Math.min(h.h - 1, Math.floor(v * h.h))];
 }
 function inImage(px, py) {
@@ -361,7 +364,7 @@ function colorize() {
 // Draws image and annotations into ctx, fitted into cw x ch.
 function paintScene(cw, ch, fit, interactive) {
   const h = frame.h, s = h.settings;
-  const odd = s.quarterTurns % 2 === 1;
+  const turns = turnsOf(s), odd = turns % 2 === 1;
   const aspect = odd ? h.h / h.w : h.w / h.h;
   let w = cw * fit, hh = w / aspect;
   if (hh > ch * fit) { hh = ch * fit; w = hh * aspect; }
@@ -370,7 +373,7 @@ function paintScene(cw, ch, fit, interactive) {
   ctx.save();
   ctx.translate(imageRect.x + w / 2, imageRect.y + hh / 2);
   if (s.mirror) ctx.scale(-1, 1);
-  ctx.rotate((s.quarterTurns % 4) * Math.PI / 2);
+  ctx.rotate(turns * Math.PI / 2);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   const iw = odd ? hh : w, ih = odd ? w : hh;
@@ -451,7 +454,7 @@ function saveBlob(blob, name) {
 }
 function downloadPhoto() {
   if (!frame || !lut) { toast('No image yet'); return; }
-  const h = frame.h, odd = h.settings.quarterTurns % 2 === 1;
+  const h = frame.h, odd = turnsOf(h.settings) % 2 === 1;
   const longSide = 1280;
   const sw = odd ? h.h : h.w, sh = odd ? h.w : h.h;
   const W = sw >= sh ? longSide : Math.round(longSide * sw / sh);

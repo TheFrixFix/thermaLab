@@ -20,7 +20,7 @@ VisibleCamera + OverlayEngine   phone-camera overlay, switched off
 Everything visible is drawn from one `SceneData`, so screen, photo, video and
 stream always match. Temperatures stay in °C throughout (statistics,
 settings, stream); `SceneData` carries the chosen `TemperatureUnit` and the
-painter, settings page, diagnostics, CSV logger and browser viewer convert
+painter, settings sheet, diagnostics, CSV logger and browser viewer convert
 when they show or write a value. Settings persist through `shared_preferences`: display
 settings in `ViewSettings`, calibration in `CalibrationStore`, the automatic
 shutter switch in `ShutterControl`, capture, log and stream settings in
@@ -81,19 +81,19 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `display_agc.dart` | `AgcParams`, `ScaleSpeed`, `DisplayAgc`, `PrintedNumbers`: the parameters of the automatic scale (linear between the hottest and coldest 3×3 mean, headroom, where a scene narrower than the minimum span sits), its motion over time (exponential smoothing per end, faster growing than shrinking, deadband), and the numbers printed on screen, which change only a few times per second so they stay readable: readouts to the mean of the frames in between, the scale's ends to their latest value, and earlier when the picture's range has moved too far from them, so the printed ends stay close to the colours. Only what is drawn is held; logs and exports keep every frame's value. The user picks only a speed preset and the update rate; the other parameters are fixed, chosen from measurements. Times in seconds, so independent of the frame rate. Pure Dart, unit tested |
 | `measure_point.dart` | `MeasurePoint` and `MeasurePoints`: the user's measurement points |
 | `measurement_settings.dart` | `MeasurementSettings`: emissivity, surroundings and air the temperatures are corrected for, for both families. Xtherm cameras keep the values and send them with every frame, so changes are written to the camera and saved; Tiny1-C modules ignore their own, so the app keeps them and rebuilds the correction table that `CameraConnection` applies while decoding |
-| `view_settings.dart` | `ViewSettings`: display settings (palette, scale, rotation, layout…) and their preferences, applied by name from the settings page and the web remote |
+| `view_settings.dart` | `ViewSettings`: display settings (palette, scale, rotation, layout…) and their preferences, applied by name from the settings sheet and the web remote. Image rotation and display orientation are separate: the first turns the picture, the second only the clock, scale, labels and button icons. Photos, videos and the stream are drawn in the reading orientation, where those overlays are upright; the screen shows that drawing turned by the display orientation |
 | `snapshot_export.dart` | Diagnostics export: raw frame, shutter reference, JSON report (including the app version) and picture to the share sheet |
 | `probe_page.dart` | Diagnostics screen |
 | `lib/render/` | |
 | `scene_painter.dart` | `SceneData`, `SceneMarker`, `ScenePainter`: draws a frame with all overlays |
 | `scene_layout.dart` | Which elements show and where the movable ones sit; `ScaleStyle` and `ScaleUnit` for the look of the scale (detailed, or simple with its unit placed by choice) |
-| `geometry.dart` | Rotation and mirroring of sensor coordinates |
+| `geometry.dart` | Rotation and mirroring of sensor coordinates, and the picture's turns in the reading orientation |
 | `palette.dart` | Colour maps |
 | `lib/app/` | |
-| `viewer_page.dart` | Main screen, gestures, release button |
-| `edit_panel.dart` | Edit mode controls |
-| `settings_page.dart` | Settings screen |
-| `measurement_page.dart` | Measurement parameters for every camera, with a reset; a sub-page of the settings screen |
+| `viewer_page.dart` | Main screen: picture, gestures, toolbar and release button; owns the open state of the settings sheet and arrange mode, in which everything but the picture is hidden so clock and scale are moved on the full-size picture |
+| `settings_sheet.dart` | `SettingsSheet`: all settings in one tabbed sheet that floats over the lower part of the picture and stops above the toolbar, so opening it moves nothing and the release button stays usable. `Peekable` makes the sheet transparent while one of its sliders is dragged. `ArrangeBar`: the bottom bar of arrange mode |
+| `sheet_tabs.dart` | `SheetTabContent`: the controls of each tab (Look, Scale, Measure, Record, Live, More) |
+| `measurement_sliders.dart` | Measurement parameters for every camera, with a reset; items of the Measure tab |
 | `scene_builder.dart` | `buildScene()`: controller state → `SceneData` |
 | `overlay_calibration_page.dart` | Overlay calibration (hidden feature) |
 | `lib/capture/` | |
@@ -112,11 +112,11 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 - New camera model: `camera_catalog.dart`, then [cameras.md](cameras.md).
 - New display setting: state, preference and settings key in
   `view_settings.dart`, a forwarding getter in `probe_controller.dart`,
-  drawing in `scene_painter.dart`, control in `edit_panel.dart`, remote
+  drawing in `scene_painter.dart`, control in `sheet_tabs.dart`, remote
   `set` key in `capture_service.dart` and `assets/web/index.html`.
 - Statistics, scale, hottest/coldest markers: `frame_processor.dart`, with tests in `test/frame_processor_test.dart`. How the automatic scale moves and how often the printed numbers change: `display_agc.dart`, tests in `test/display_agc_test.dart`. The recordings, analysis tools and notes behind its fixed values are on the research/display-agc branch, not in main.
 - Shutter correction or its timing: `shutter_control.dart`.
-- New measurement parameter: `MeasurementParam` in `measurement_settings.dart` (with its Xtherm parameter address), its use in `radiometry.dart`, a slider in `measurement_page.dart`.
+- New measurement parameter: `MeasurementParam` in `measurement_settings.dart` (with its Xtherm parameter address), its use in `radiometry.dart`, a slider in `measurement_sliders.dart`.
 - Lens shading or one-point calibration: `calibration_store.dart`. Its
   preference keys hold users' calibrations; do not rename them.
 - USB, stream choice, camera commands: `camera_connection.dart`; the order of

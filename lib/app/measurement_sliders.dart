@@ -2,46 +2,42 @@ import 'package:flutter/material.dart';
 
 import '../probe/probe_controller.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
+import 'settings_sheet.dart';
 
 /// Emissivity, surroundings and air the temperatures are corrected for,
-/// for every camera; opened from the settings page.
-class MeasurementPage extends StatelessWidget {
-  const MeasurementPage({super.key, required this.controller});
-
-  final ProbeController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final ProbeController c = controller;
-    return ListenableBuilder(
-      listenable: c,
-      builder: (BuildContext context, _) => Scaffold(
-        appBar: AppBar(title: const Text('Measurement')),
-        body: ListView(
-          children: <Widget>[
-            ListTile(
-              subtitle: Text(
-                'Temperatures are corrected for these values'
-                '${c.family == CameraFamily.xtherm ? ', which are saved in the camera' : ''}. '
-                'Emissivity matters most for objects much warmer or colder '
-                'than their surroundings.',
-              ),
-            ),
-            if (c.measurementValues.isEmpty)
-              const ListTile(title: Text('Waiting for the camera'))
-            else ...<Widget>[
-              for (final _Slider s in _sliders) _Tile(c, s),
-              ListTile(
-                title: const Text('Reset to defaults'),
-                leading: const Icon(Icons.restart_alt),
-                onTap: c.resetMeasurement,
-              ),
-            ],
-          ],
-        ),
+/// for every camera, as items of the settings sheet's Measure tab:
+/// emissivity first, since it matters most, the rest folded away.
+List<Widget> measurementItems(ProbeController c) => <Widget>[
+  Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+    child: Text(
+      'Temperatures are corrected for these values'
+      '${c.family == CameraFamily.xtherm ? ', which are saved in the camera' : ''}. '
+      'Emissivity matters most for objects much warmer or colder than '
+      'their surroundings.',
+      style: const TextStyle(fontSize: 12.5, color: Colors.white54),
+    ),
+  ),
+  _Tile(c, _sliders.first),
+  ExpansionTile(
+    title: const Text('Distance, surroundings and air'),
+    subtitle: Text(_summary(c)),
+    children: <Widget>[
+      for (final _Slider s in _sliders.skip(1)) _Tile(c, s),
+      ListTile(
+        title: const Text('Reset to defaults'),
+        leading: const Icon(Icons.restart_alt),
+        onTap: c.resetMeasurement,
       ),
-    );
-  }
+    ],
+  ),
+];
+
+String _summary(ProbeController c) {
+  final Map<MeasurementParam, double> v = c.measurementValues;
+  final TemperatureUnit u = c.temperatureUnit;
+  return '${v[MeasurementParam.distance]!.toStringAsFixed(2)} m, '
+      'reflected ${u.fromCelsius(v[MeasurementParam.reflectedTemp]!).toStringAsFixed(0)} ${u.symbol}';
 }
 
 /// Slider for one value. A temperature ([format] null) is given in °C and
@@ -103,7 +99,7 @@ const List<_Slider> _sliders = <_Slider>[
 ];
 
 /// Label with the value, and a slider that applies the new value when
-/// released.
+/// released. Dragging it lets the picture show through the sheet.
 class _Tile extends StatelessWidget {
   const _Tile(this.c, this.s);
 
@@ -143,7 +139,11 @@ class _Tile extends StatelessWidget {
           label: format(v),
           onChanged: (double x) =>
               c.setMeasurementValue(s.prop, store(x), commit: false),
-          onChangeEnd: (double x) => c.setMeasurementValue(s.prop, store(x)),
+          onChangeStart: (_) => peekStart(context),
+          onChangeEnd: (double x) {
+            peekEnd(context);
+            c.setMeasurementValue(s.prop, store(x));
+          },
         ),
       ],
     );

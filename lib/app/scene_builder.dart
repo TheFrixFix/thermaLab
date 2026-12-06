@@ -73,7 +73,8 @@ SceneData? buildScene(
     image: image,
     sensorWidth: f.width,
     sensorHeight: f.height,
-    quarterTurns: c.quarterTurns,
+    // Drawn in the reading orientation; the screen turns it by viewTurns.
+    quarterTurns: c.pictureTurns,
     palette: c.palette,
     scaleLow: scaleLow,
     scaleHigh: scaleHigh,

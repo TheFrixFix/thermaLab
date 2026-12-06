@@ -34,11 +34,8 @@ control to any browser in your Wi-Fi.
 - **Remote control** from the browser: set and move points, trigger the
   shutter, take photos, record video and CSV, change display settings.
   Files are always saved on the phone.
-- **Edit mode with live preview**: show or hide clock, scale and each
-  marker, drag clock and scale where you want them, rotate and mirror the
-  image, choose the palette, turn the whole display for landscape use, set the
-  label outline, choose a detailed or simple scale
-- Fixed or automatic scale with a minimum span (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum span is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under Settings › Advanced, *Scale speed* makes it calmer or faster
+- **All settings in one sheet with live preview**: it floats over the lower part of the picture, which keeps its place and size, so every change shows at once. Show or hide clock, scale and each marker, move clock and scale on the full-size picture, rotate and mirror the image, turn only the clock, scale and labels for landscape use, choose the palette, the label outline and a detailed or simple scale
+- Fixed or automatic scale with a minimum span (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum span is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under *Adjust › Scale*, *Speed* makes it calmer or faster
 - **Temperatures in °C, °F or K** everywhere: image, scale, photos,
   videos, browser view, CSV log
 
@@ -56,7 +53,7 @@ the shape of the video stream it offers.
 | Other Xtherm cameras: T2S+ V1, T2L, T3S, T3Pro, HT-301 (256, 384 or 640 px wide) | various | Xtherm | detected by stream size, untested |
 | Other Tiny1-C modules (picture and temperatures in one double-height stream) | various | Tiny1-C | detected by stream size, untested |
 
-Reports from owners of the untested cameras are very welcome: *Settings → Diagnostics → Export* produces a file with everything needed, including the app version.
+Reports from owners of the untested cameras are very welcome: *Adjust › More › Diagnostics → Export* produces a file with everything needed, including the app version.
 
 Any Android phone with USB-C host support and Android 7.0 or newer should do.
 Development and testing happened on a Xiaomi phone with Android 16.
@@ -93,35 +90,33 @@ quickly; the app re-calibrates more often, so expect a few shutter clicks.
 | **Microphone** (right of VIDEO, video mode only) | Records sound with videos on or off. The first time you switch it on, Android asks for microphone access; the app never asks otherwise. During a recording a small microphone next to the time shows whether sound is being recorded. |
 | **Release button** | White: takes a photo (a short flash confirms it). Red dot: starts a video; a red square stops it, the elapsed time shows above. Photos and videos include all markers and go to the gallery album *thermaLab*. |
 | **Shutter** | Closes the shutter and re-calibrates the image. Use it if the picture gets streaky or after big temperature changes. |
-| **Settings** | Scale, shutter, temperature log, live stream and diagnostics. |
-| **Gear with pencil** (top right) | Edit mode, see below. |
+| **Adjust** | Opens and closes the settings sheet, see below. |
 
 In the picture:
 
 - **+** centre temperature
-- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene smoothly and ignore changes below 0.2 °C, so they do not jump around on evenly warm surfaces. Each label reads the spot its marker points at; like the centre and the points, a reading is the mean of a 3×3 spot. All numbers on the image, including the scale's, change twice a second (*Text update rate* in Settings › Advanced) so they stay readable while the camera moves; a reading shows the average since its last change. The scale's numbers also change at once when the colours have moved away from them, and a photo's scale shows exactly the range of that frame.
+- **▲** (red) hottest and **▽** (blue) coldest spot. They follow the scene smoothly and ignore changes below 0.2 °C, so they do not jump around on evenly warm surfaces. Each label reads the spot its marker points at; like the centre and the points, a reading is the mean of a 3×3 spot. All numbers on the image, including the scale's, change twice a second (*Text update rate* in *Adjust › Scale*) so they stay readable while the camera moves; a reading shows the average since its last change. The scale's numbers also change at once when the colours have moved away from them, and a photo's scale shows exactly the range of that frame.
 - **Numbered yellow discs** are your measurement points.
 
-### Edit mode
+### Settings sheet
 
-The gear with the pencil at the top right opens a panel above the image. Every
-change shows live:
+**Adjust** opens all settings in one sheet. It floats over the lower part of the picture and stops above the release button, so the picture does not move and you can still take photos, switch between PHOTO and VIDEO and turn the microphone on or off. Every change shows in the picture at once. While you drag a slider, the rest of the sheet turns transparent so you see its effect on the whole picture. Drag the handle up for a taller sheet; tap the picture, the cross or **Adjust** again, or use Back, to close it.
 
-- **Show**: clock, scale, centre, max and min marker on or off
-- **Image**: rotate in 90° steps, mirror, colour palette
-- **View**: turn the whole display (image, scale, clock and markers
-  together) for holding the phone in landscape. Photos, videos and the browser
-  get the picture in this reading direction.
-- **Label outline**: shadow, normal or thick outline around marker labels
-- **Scale**: *Detailed* shows five labelled temperatures on a dark plate.
-  *Simple* shows only the bar with its upper and lower limit in large labels,
-  all right-aligned. For the simple scale, **Scale unit location** puts the
-  unit (°C, °F or K) left of the bar, above, below, after both limits, or
-  leaves it out.
+- **Look**: colour palette; clock, scale, centre, hottest and coldest marker on or off; *Move clock and scale*; orientation; label outline (shadow, normal or thick)
+- **Scale**: colours follow the scene or a fixed range; minimum span and speed of the automatic scale; *Detailed* scale (five labelled temperatures on a dark plate) or *Simple* (only the bar with its limits in large labels), and for the simple one where the unit goes; temperature unit (°C, °F or K); how often the numbers on the picture update
+- **Measure**: emissivity, and folded below it distance, reflected and air temperature and humidity, which the temperatures are corrected for, with a reset to the defaults (emissivity 0.95, 1 m, 20 °C, 50 %). Xtherm cameras save the values themselves (distance in whole metres); for P2 Pro and TC001 the app keeps them. Also automatic shutter, lens shading correction and *Measure lens shading*
+- **Record**: record sound (same setting as the microphone button next to VIDEO), CSV temperature log and its interval
+- **Live**: live view in the browser on or off, its address, remote control, frame rate
+- **More**: camera and protocol, *Diagnostics* (raw sensor data, model options, manual calibration against a known temperature, log and raw frame export), *About* (app version, build number in brackets, and licence)
 
-While the panel is open, drag the clock or the scale in the image to move
-it; both snap to the edges and the centre. **Done** saves the layout,
-**Reset layout** restores the default.
+The temperature unit also applies to the browser view, the CSV log and the known temperature in *Diagnostics*; it can be switched from the browser too.
+
+**Move clock and scale** hides the sheet and the buttons, so the picture gets the whole screen. Drag the clock or the scale; both snap to the edges and the centre. The bar at the bottom shows or hides them, **Reset** puts them back in their default places, **Cancel** drops the changes and **Done** keeps them.
+
+**Orientation** has two separate settings:
+
+- **Image** turns the camera picture in 90° steps to match how the camera is attached, and mirrors it.
+- **Display** turns only the clock, scale, marker labels and the button icons, for holding the phone sideways, like a phone camera app. The picture stays where it is. Photos, videos and the browser get the picture the way the clock and scale read.
 
 ### Measurement points
 
@@ -132,7 +127,7 @@ it; both snap to the edges and the centre. **Done** saves the layout,
 
 ### Temperature log (CSV)
 
-Enable it in *Settings → Temperature log* and choose the interval (0.5 to 10 s).
+Enable it in *Adjust › Record* and choose the interval (0.5 to 10 s).
 A second row of buttons appears:
 
 - **CSV** starts, pauses and resumes the recording.
@@ -156,7 +151,7 @@ unrotated orientation.
 
 ### Live stream and remote control
 
-*Settings → Live stream → Stream to browsers* starts a web server on the phone.
+*Adjust › Live › Live view in the browser* starts a web server on the phone.
 The address (for example `http://192.168.178.31:8080/`) is shown with copy and
 share buttons. Open it in any browser in the same Wi-Fi.
 
@@ -197,29 +192,6 @@ preview line shows the resulting name. The **?** button lists all placeholders:
 | `{p1}` `{p2}` … | temperature of a measurement point |
 | `{palette}` | colour palette name |
 
-### Settings
-
-- **Display**: temperature unit (°C, °F or K), fixed scale
-  (min/max) and minimum scale span (keeps evenly warm scenes calm instead of
-  showing sensor noise), both set in the chosen unit. Everything else about
-  the look is in the edit mode. The unit also applies to the browser view,
-  the CSV log and the known temperature in *Diagnostics*; it can be switched
-  from the browser too.
-- **Shutter**: automatic shutter, lens shading correction, *Measure lens
-  shading*
-- **Measurement**: a page with emissivity, distance, reflected and air
-  temperature and humidity, which the temperatures are corrected for, and a
-  reset to the defaults (emissivity 0.95, 1 m, 20 °C, 50 %). Xtherm cameras
-  save the values themselves (distance in whole metres); for P2 Pro and
-  TC001 the app keeps them.
-- **Video**: record sound (same switch as the microphone button on the main
-  screen)
-- **Temperature log**: CSV logging and interval
-- **Live stream**: stream on/off, remote control, frame rate, address
-- **Advanced → Diagnostics**: raw sensor data, model options, manual
-  calibration against a known temperature, log and raw frame export
-- **Advanced → About**: app version (build number in brackets) and licence
-
 ### Lens shading correction
 
 The lens and its housing make the edges of the picture read warmer than the
@@ -228,7 +200,7 @@ centre (typically 2–3 °C). To correct this once per camera:
 1. Point the camera at a surface that has the same temperature everywhere: a
    plain wall, a closed door, or a sheet of paper a few centimetres in front of
    the lens (blurry is fine).
-2. *Settings → Measure lens shading*, hold still for about three seconds.
+2. *Adjust › Measure › Measure lens shading*, hold still for about three seconds.
 
 The centre readings stay as they are; the rest of the image is evened out to
 match. The size of the effect depends a little on how warm the camera is

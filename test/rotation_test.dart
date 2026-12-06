@@ -37,4 +37,38 @@ void main() {
       }
     }
   });
+
+  test('display orientation turns the overlays, not the picture', () {
+    // The screen shows the reading-orientation drawing turned by the
+    // display orientation; the picture must end up as image rotation and
+    // mirror alone would put it.
+    for (final bool mirror in <bool>[false, true]) {
+      for (int image = 0; image < 4; image++) {
+        for (int display = 0; display < 4; display++) {
+          final int turns = pictureTurns(image, display, mirror: mirror);
+          for (final (double, double) p in <(double, double)>[
+            (0.1, 0.2),
+            (0.8, 0.3),
+          ]) {
+            final (double a, double b) = sensorToDisplay(
+              p.$1,
+              p.$2,
+              turns,
+              mirror: mirror,
+            );
+            final (double sa, double sb) = sensorToDisplay(a, b, display);
+            final (double ea, double eb) = sensorToDisplay(
+              p.$1,
+              p.$2,
+              image,
+              mirror: mirror,
+            );
+            final String why = 'image $image display $display mirror $mirror';
+            expect(sa, closeTo(ea, 1e-12), reason: why);
+            expect(sb, closeTo(eb, 1e-12), reason: why);
+          }
+        }
+      }
+    }
+  });
 }

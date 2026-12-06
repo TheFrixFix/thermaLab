@@ -14,11 +14,12 @@ import '../probe/probe_controller.dart';
 import '../render/geometry.dart';
 import '../render/scene_layout.dart';
 import '../render/scene_painter.dart';
-import 'edit_panel.dart';
 import 'scene_builder.dart';
-import 'settings_page.dart';
+import 'settings_sheet.dart';
+import 'sheet_tabs.dart' show measureLensShading;
 
-/// Main screen: the thermal image with its overlays, and four actions.
+/// Main screen: the thermal image with its overlays, the toolbar, and the
+/// settings sheet floating over the lower part of the picture.
 class ViewerPage extends StatefulWidget {
   const ViewerPage({
     super.key,
@@ -49,8 +50,31 @@ class _ViewerPageState extends State<ViewerPage> {
   /// White flash over the image when a photo is taken.
   double _flash = 0;
 
-  /// Layout edit mode: toggle and move the overlay elements.
-  bool _editing = false;
+  /// Settings sheet: which tab is shown and how far it is open.
+  SheetTab _tab = SheetTab.look;
+  SheetSize _sheet = SheetSize.closed;
+
+  /// Arranging the clock and scale on the full-size picture; the layout
+  /// from before, for Cancel.
+  bool _arranging = false;
+  SceneLayout _layoutBefore = const SceneLayout();
+
+  void _startArranging() => setState(() {
+    _layoutBefore = c.layout;
+    _arranging = true;
+  });
+
+  /// Ends arranging, keeping or dropping the new positions, and brings
+  /// the sheet back.
+  void _endArranging({required bool keep}) {
+    c.setLayout(keep ? c.layout : _layoutBefore);
+    setState(() {
+      _arranging = false;
+      _dragElement = null;
+    });
+  }
+
+  void _closeSheet() => setState(() => _sheet = SheetSize.closed);
 
   /// The one-time lens shading hint was considered this session.
   bool _shadingHintChecked = false;
@@ -71,7 +95,7 @@ class _ViewerPageState extends State<ViewerPage> {
           'Like most thermal cameras, this one reads the edges of the '
           'picture a few degrees warmer than the centre. A one-time '
           'measurement on an evenly warm surface corrects this. You can also '
-          'do it later in Settings.',
+          'do it later under Adjust › Measure.',
         ),
         actions: <Widget>[
           TextButton(
@@ -88,7 +112,7 @@ class _ViewerPageState extends State<ViewerPage> {
     if (setUp == true && mounted) await measureLensShading(context, c);
   }
 
-  /// Element being dragged in edit mode ('clock' or 'scale').
+  /// Element being dragged while arranging ('clock' or 'scale').
   String? _dragElement;
   Offset _dragStartFraction = Offset.zero;
   Offset _dragStartLocal = Offset.zero;
@@ -216,16 +240,59 @@ class _ViewerPageState extends State<ViewerPage> {
         capture.csv,
         camera,
       ]),
-      builder: (BuildContext context, _) => Scaffold(
-        backgroundColor: Colors.black,
-        body: SafeArea(
-          child: Column(
-            children: <Widget>[
-              _topBar(),
-              Expanded(child: Center(child: _sceneArea())),
-              if (!_editing) _secondaryBar(),
-              if (!_editing) _toolbar(),
-            ],
+      builder: (BuildContext context, _) => PopScope(
+        // Back closes the sheet or cancels arranging before leaving.
+        canPop: !_arranging && _sheet == SheetSize.closed,
+        onPopInvokedWithResult: (bool didPop, _) {
+          if (didPop) return;
+          if (_arranging) {
+            _endArranging(keep: false);
+          } else {
+            _closeSheet();
+          }
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: SafeArea(
+            child: Column(
+              children: <Widget>[
+                if (!_arranging) _topBar(),
+                // The sheet floats over the picture, so opening it moves
+                // nothing; arranging hides everything else, so the picture
+                // gets the whole screen.
+                Expanded(
+                  // Clips the closed sheet, which slides down out of sight.
+                  child: ClipRect(
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(child: Center(child: _sceneArea())),
+                        if (!_arranging)
+                          Positioned.fill(
+                            child: SettingsSheet(
+                              controller: c,
+                              capture: capture,
+                              overlay: widget.overlay,
+                              tab: _tab,
+                              size: _sheet,
+                              onTab: (SheetTab t) => setState(() => _tab = t),
+                              onSize: (SheetSize v) =>
+                                  setState(() => _sheet = v),
+                              onArrange: _startArranging,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_arranging)
+                  ArrangeBar(
+                    controller: c,
+                    onCancel: () => _endArranging(keep: false),
+                    onDone: () => _endArranging(keep: true),
+                  )
+                else ...<Widget>[_secondaryBar(), _toolbar()],
+              ],
+            ),
           ),
         ),
       ),
@@ -233,46 +300,21 @@ class _ViewerPageState extends State<ViewerPage> {
   }
 
   Widget _topBar() {
-    final List<Widget> chips = <Widget>[];
-    if (capture.streaming) {
-      chips.add(
-        _Badge(
-          color: Colors.teal,
-          text: capture.liveServer.hasViewers
-              ? 'LIVE · ${capture.liveServer.viewerCount}'
-              : 'LIVE',
-        ),
-      );
-    }
-    if (c.busy && c.streaming) {
-      chips.add(const _Badge(color: Colors.blueGrey, text: 'Shutter…'));
-    }
-    if (_editing) {
-      return EditPanel(
-        controller: c,
-        onDone: () {
-          c.setLayout(c.layout);
-          setState(() {
-            _editing = false;
-            _dragElement = null;
-          });
-        },
-      );
-    }
     return SizedBox(
       height: 40,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: <Widget>[
-          for (final Widget w in chips)
-            Padding(padding: const EdgeInsets.only(right: 8), child: w),
-          IconButton(
-            tooltip: 'Arrange display',
-            onPressed: c.image == null
-                ? null
-                : () => setState(() => _editing = true),
-            icon: const _EditLayoutIcon(),
-          ),
+          if (capture.streaming)
+            _Badge(
+              color: Colors.teal,
+              text: capture.liveServer.hasViewers
+                  ? 'LIVE · ${capture.liveServer.viewerCount}'
+                  : 'LIVE',
+            ),
+          if (c.busy && c.streaming)
+            const _Badge(color: Colors.blueGrey, text: 'Shutter…'),
+          const SizedBox(width: 4),
         ],
       ),
     );
@@ -299,7 +341,7 @@ class _ViewerPageState extends State<ViewerPage> {
       c,
       camera: camera,
       highlightedPointId: _dragging?.id,
-      editing: _editing,
+      editing: _arranging,
     );
     if (data == null) return const CircularProgressIndicator();
 
@@ -359,7 +401,7 @@ class _ViewerPageState extends State<ViewerPage> {
             });
           }
 
-          if (_editing) {
+          if (_arranging) {
             return GestureDetector(
               onPanStart: (DragStartDetails d) {
                 final Offset at = d.localPosition;
@@ -413,6 +455,8 @@ class _ViewerPageState extends State<ViewerPage> {
           }
 
           return GestureDetector(
+            // Tapping the picture closes the sheet.
+            onTap: _sheet == SheetSize.closed ? null : _closeSheet,
             onLongPressStart: (LongPressStartDetails d) {
               MeasurePoint? p = pointNear(d.localPosition);
               if (p == null) {
@@ -479,8 +523,11 @@ class _ViewerPageState extends State<ViewerPage> {
         },
       ),
     );
-    // The whole display (image and annotations) turns as one; touches are
-    // mapped back by RotatedBox, so dragging works in any orientation.
+    // The scene is drawn in the reading orientation, the picture already
+    // turned back by the display orientation; turning it all by the display
+    // orientation puts the picture where the image rotation says and turns
+    // only the clock, scale and labels. RotatedBox maps touches back, so
+    // dragging works in any orientation.
     return RotatedBox(quarterTurns: c.viewTurns % 4, child: scene);
   }
 
@@ -489,6 +536,9 @@ class _ViewerPageState extends State<ViewerPage> {
     final bool recording = capture.recording;
     final Duration d = capture.recordingDuration;
     const Color gold = Color(0xFFD4A84B);
+    // Icons turn with the display orientation, like the clock and scale.
+    final double iconTurns = c.viewTurns % 4 / 4;
+    final bool sheetOpen = _sheet != SheetSize.closed;
 
     Widget modeLabel(String text, bool video) {
       final bool selected = _videoMode == video;
@@ -570,9 +620,13 @@ class _ViewerPageState extends State<ViewerPage> {
                           ? 'Sound on: tap to record without sound'
                           : 'Sound off: tap to record sound',
                       onPressed: _toggleAudio,
-                      icon: Icon(
-                        capture.recordAudio ? Icons.mic : Icons.mic_off,
-                        color: capture.recordAudio ? gold : Colors.white54,
+                      icon: AnimatedRotation(
+                        turns: iconTurns,
+                        duration: const Duration(milliseconds: 250),
+                        child: Icon(
+                          capture.recordAudio ? Icons.mic : Icons.mic_off,
+                          color: capture.recordAudio ? gold : Colors.white54,
+                        ),
                       ),
                     ),
                   ),
@@ -585,6 +639,7 @@ class _ViewerPageState extends State<ViewerPage> {
               _ToolButton(
                 icon: Icons.shutter_speed,
                 label: 'Shutter',
+                turns: iconTurns,
                 onPressed: ready && !c.busy && c.canTriggerShutter
                     ? c.runShutterCorrection
                     : null,
@@ -596,16 +651,13 @@ class _ViewerPageState extends State<ViewerPage> {
                 onPressed: ready || recording ? _release : null,
               ),
               _ToolButton(
-                icon: Icons.settings,
-                label: 'Settings',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SettingsPage(
-                      controller: c,
-                      capture: capture,
-                      overlay: widget.overlay,
-                    ),
-                  ),
+                icon: Icons.tune,
+                label: 'Adjust',
+                turns: iconTurns,
+                active: sheetOpen,
+                onPressed: () => setState(
+                  () =>
+                      _sheet = sheetOpen ? SheetSize.closed : SheetSize.normal,
                 ),
               ),
             ],
@@ -712,16 +764,26 @@ class _ToolButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.turns = 0,
+    this.active = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
 
+  /// Turns of the icon, following the display orientation.
+  final double turns;
+
+  /// Gold while what the button opens is open.
+  final bool active;
+
   @override
   Widget build(BuildContext context) {
     final bool enabled = onPressed != null;
-    final Color fg = enabled ? Colors.white : Colors.white24;
+    final Color fg = !enabled
+        ? Colors.white24
+        : (active ? const Color(0xFFD4A84B) : Colors.white);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: onPressed,
@@ -730,7 +792,11 @@ class _ToolButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, color: fg, size: 30),
+            AnimatedRotation(
+              turns: turns,
+              duration: const Duration(milliseconds: 250),
+              child: Icon(icon, color: fg, size: 30),
+            ),
             const SizedBox(height: 2),
             Text(label, style: TextStyle(color: fg, fontSize: 12)),
           ],
@@ -866,46 +932,6 @@ class _ChipButton extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Gear with a small pencil: "arrange the display".
-class _EditLayoutIcon extends StatelessWidget {
-  const _EditLayoutIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(
-      width: 28,
-      height: 28,
-      child: Stack(
-        children: <Widget>[
-          Positioned(
-            left: 0,
-            top: 0,
-            child: Icon(
-              Icons.settings_outlined,
-              color: Colors.white70,
-              size: 22,
-            ),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.black,
-                shape: BoxShape.circle,
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(1),
-                child: Icon(Icons.edit, color: Color(0xFFD4A84B), size: 13),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
