@@ -343,7 +343,7 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             ListTile(
-              title: const Text('Temperature refresh rate'),
+              title: const Text('Text update rate'),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
