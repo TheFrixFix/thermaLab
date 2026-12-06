@@ -247,6 +247,27 @@ void main() {
       expect(p.coldMarker, (3.0, 6.0));
     });
 
+    test('a hotter box takes over even if its peak sits on its edge', () {
+      final FrameProcessor p = FrameProcessor();
+      run(p, scene());
+      // Warm patch B: (9..11, 4..6) at 1215 with its peak 1240 at (11, 5).
+      // The box around (10, 5) is 0.33 °C hotter than A's, beyond the
+      // hysteresis; the box around the peak only 0.08 °C.
+      run(
+        p,
+        tinyFrame(16, 8, (int x, int y) {
+          if (x == 2 && y == 2) return 1300;
+          if (x == 3 && y == 6) return 1100;
+          if (x == 11 && y == 5) return 1240;
+          if (x >= 9 && x <= 11 && y >= 4 && y <= 6) return 1215;
+          return 1200;
+        }),
+      );
+      // The marker heads for the peak pixel.
+      expect(p.hotMarker!.$1, closeTo(2 + 9 * 0.35, 1e-9));
+      expect(p.hotMarker!.$2, closeTo(2 + 3 * 0.35, 1e-9));
+    });
+
     test('the target stays even after its spot cools down', () {
       final FrameProcessor p = FrameProcessor();
       run(p, scene());

@@ -130,8 +130,13 @@ class FrameProcessor {
   /// glide instead of jumping across evenly warm areas.
   (double, double)? hotMarker;
   (double, double)? coldMarker;
+  /// Where each marker heads: the hottest (coldest) pixel of its spot.
   (int, int)? _hotTarget;
   (int, int)? _coldTarget;
+
+  /// Centre of each marker's spot, the 3x3 window a new extreme must beat.
+  (int, int)? _hotBox;
+  (int, int)? _coldBox;
 
   /// Forgets the latest results and marker positions (on disconnect).
   /// [scaleLow], [scaleHigh] and [preFlatCounts] are kept.
@@ -140,6 +145,8 @@ class FrameProcessor {
     coldMarker = null;
     _hotTarget = null;
     _coldTarget = null;
+    _hotBox = null;
+    _coldBox = null;
     processedCounts = null;
     table = null;
     stats = null;
@@ -271,7 +278,7 @@ class FrameProcessor {
       scaleLow = lo;
       scaleHigh = hi;
     }
-    _trackExtremes(counts, f.width, f.height, t, hotI, coldI);
+    _trackExtremes(counts, f.width, f.height, t, b);
 
     final double centerTemp = t.lookup(centerCount);
     spotTemps.clear();
@@ -356,28 +363,38 @@ class FrameProcessor {
 
   /// Moves the hottest/coldest markers: a new extreme only takes over when
   /// its 3x3 mean beats the current spot's by [markerHysteresis], and the
-  /// drawn position glides towards its target. Comparing 3x3 means, the
-  /// measure that picks the candidates, keeps single-pixel noise from
-  /// moving the markers.
+  /// drawn position glides towards its target. Both means are taken over
+  /// the best window, not around the peak pixel inside it, so single-pixel
+  /// noise does not move the markers and a peak on a window's edge does
+  /// not hide a hotter spot.
   void _trackExtremes(
     Uint16List counts,
     int width,
     int height,
     TemperatureTable t,
-    int maxIndex,
-    int minIndex,
+    ({
+      int maxIndex,
+      int maxCentre,
+      int maxCount,
+      int minIndex,
+      int minCentre,
+      int minCount,
+    })
+    b,
   ) {
+    (int, int) at(int i) => (i % width, i ~/ width);
     double tempAt((int, int) p) =>
         t.lookup(spotCount(counts, width, height, p));
-    final (int, int) newHot = (maxIndex % width, maxIndex ~/ width);
-    final (int, int) newCold = (minIndex % width, minIndex ~/ width);
-    final (int, int)? hot = _hotTarget;
-    if (hot == null || tempAt(newHot) - tempAt(hot) > markerHysteresis) {
-      _hotTarget = newHot;
+    final (int, int)? hot = _hotBox;
+    if (hot == null || t.lookup(b.maxCount) - tempAt(hot) > markerHysteresis) {
+      _hotBox = at(b.maxCentre);
+      _hotTarget = at(b.maxIndex);
     }
-    final (int, int)? cold = _coldTarget;
-    if (cold == null || tempAt(cold) - tempAt(newCold) > markerHysteresis) {
-      _coldTarget = newCold;
+    final (int, int)? cold = _coldBox;
+    if (cold == null ||
+        tempAt(cold) - t.lookup(b.minCount) > markerHysteresis) {
+      _coldBox = at(b.minCentre);
+      _coldTarget = at(b.minIndex);
     }
     hotMarker = _glide(hotMarker, _hotTarget!);
     coldMarker = _glide(coldMarker, _coldTarget!);
