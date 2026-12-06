@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1f · Floating, picture stays</title>
+<link rel="stylesheet" href="shared.css"><link rel="stylesheet" href="sheet.css">
+<style>
+  /* The picture never moves: the sheet floats over it, above the toolbar. */
+  .sheet { position: absolute; left: 0; right: 0; bottom: var(--tb, 120px); height: 40%; z-index: 40; background: #1b1b1ef2; backdrop-filter: blur(10px); border-radius: 18px 18px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; transform: translateY(calc(100% + var(--tb, 120px))); transition: transform .25s ease, height .25s ease, background .15s; }
+  .sheet.open { transform: none; }
+  .toolbar { position: relative; z-index: 45; background: var(--bg); }
+  body.sheet-open [data-a=settings] { color: var(--gold); }
+  .sheet.full { height: calc(100% - var(--tb, 120px) - 60px); background: #1b1b1ecc; }
+  .grab { height: 22px; display: flex; justify-content: center; align-items: center; flex: none; touch-action: none; }
+  .grab::before { content: ""; width: 38px; height: 4px; border-radius: 2px; background: #666; }
+  .tabs { display: flex; padding: 0 4px; flex: none; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 6px 0 9px; font-size: 12.5px; color: var(--dim); display: flex; flex-direction: column; align-items: center; gap: 3px; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--gold); border-color: var(--gold); }
+  .tabs svg.i { width: 19px; height: 19px; }
+  .content { flex: 1; overflow-y: auto; padding-bottom: 30px; }
+  /* Peek-through: while a slider is dragged only that control stays visible. */
+  .sheet.peeking { background: transparent; backdrop-filter: none; border-color: transparent; }
+  .sheet.peeking .grab, .sheet.peeking .tabs, .sheet.peeking .content > *:not(.active) { opacity: 0; transition: opacity .15s; }
+  .sheet.peeking .content > .active { background: #000c; border-radius: 12px; margin: 0 8px; }
+  .sheet .close { position: absolute; right: 8px; top: 2px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: var(--dim); }
+</style></head>
+<body>
+<script src="shared.js"></script><script src="sheet.js"></script>
+<script>
+document.body.append(statusbar());
+const topbar = h('<div class="top hide-arrange"></div>'); topbar.append(badgesEl()); document.body.append(topbar);
+const viewer = h('<div class="viewer"></div>'); document.body.append(viewer);
+const V = mountViewer(viewer, { split: true });
+uiRotation();
+
+// Floats over the lower part of the picture, above the toolbar: the picture
+// keeps its place and size, and PHOTO / VIDEO, the mic and the release stay usable.
+const sheet = h(`<div class="sheet hide-arrange"><div class="grab"></div><button class="close">${icon('close', 'sm')}</button><div class="tabs"></div><div class="content"></div></div>`);
+document.body.append(sheet);
+const tabs = sheet.querySelector('.tabs'), content = sheet.querySelector('.content');
+let tab = 'look', snap = null;
+const arrange = makeArrange(V, { onEnd: () => setSnap('open') });
+TABS2.forEach(([id, label, ic]) => { const b = h(`<button data-t="${id}">${icon(ic)}${label}</button>`); b.onclick = () => { tab = id; render(); }; tabs.append(b); });
+function render() {
+  [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  content.innerHTML = ''; buildTab(tab, content, { V, arrange: arrange.start });
+}
+function setSnap(s) {
+  snap = s; sheet.classList.toggle('open', !!s); sheet.classList.toggle('full', s === 'full');
+  document.body.classList.toggle('sheet-open', !!s);
+}
+sheet.querySelector('.close').onclick = () => setSnap(null);
+content.addEventListener('pointerdown', e => {
+  if (e.target.type !== 'range') return;
+  let row = e.target; while (row.parentElement !== content) row = row.parentElement;
+  row.classList.add('active'); sheet.classList.add('peeking');
+  const up = () => { row.classList.remove('active'); sheet.classList.remove('peeking'); removeEventListener('pointerup', up); };
+  addEventListener('pointerup', up);
+});
+let y0 = null;
+const grab = sheet.querySelector('.grab');
+grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+grab.addEventListener('pointerup', e => {
+  const dy = e.clientY - y0; y0 = null;
+  if (Math.abs(dy) < 6) setSnap(snap === 'full' ? 'open' : 'full');
+  else if (dy < 0) setSnap('full'); else setSnap(snap === 'full' ? 'open' : null);
+});
+V.canvas.addEventListener('click', e => { if (!arrange.active() && snap && V.hit(e.clientX, e.clientY) === 'image') setSnap(null); });
+State.on((s, k) => { if (k === 'camera' || !k) render(); });
+const tb = toolbar({ settingsIcon: 'sliders', settingsLabel: 'Adjust', onSettings: () => setSnap(snap ? null : 'open') });
+tb.classList.add('hide-arrange');
+document.body.append(tb);
+const fit = () => document.body.style.setProperty('--tb', tb.offsetHeight + 'px');
+new ResizeObserver(fit).observe(tb); fit();
+render();
+</script>
+</body></html>

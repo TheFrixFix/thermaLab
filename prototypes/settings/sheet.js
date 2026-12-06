@@ -1,4 +1,4 @@
-// Shared by the round-2 "one sheet" variants (c1a–c1e): the content of each
+// Shared by the round-2 "one sheet" variants (c1a–c1f): the content of each
 // tab, arrange mode (picture full size while clock and colour bar are
 // dragged), and icons that turn with the display orientation.
 

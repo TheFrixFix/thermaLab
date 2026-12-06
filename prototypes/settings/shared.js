@@ -17,6 +17,7 @@ const ICON_PATHS = {
   chart: '<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',
   wifi: '<path d="M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0"/><circle cx="12" cy="19.5" r=".6"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
+  micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M3 3l18 18"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
@@ -570,31 +571,48 @@ function rowEl(key, opts = {}) {
 function statusbar() {
   return h(`<div class="statusbar"><span>9:41</span><span>▾ ▴ ◼ 87%</span></div>`);
 }
-let videoMode = false, recording = false;
-/** Standard bottom toolbar; `onSettings` decides what the right button does. */
+let videoMode = false, recording = false, recStart = 0;
+/** Standard bottom toolbar; `onSettings` decides what the right button does.
+ *  As in the app: in video mode a mic button sits at the right end of the
+ *  PHOTO / VIDEO row; while recording the row shows the timer and mic state. */
 function toolbar({ onSettings, settingsIcon = 'gear', settingsLabel = 'Settings', extra } = {}) {
   const el = h(`<div class="toolbar">
-    <div class="modes"><button data-m="0">PHOTO</button><button data-m="1">VIDEO</button></div>
+    <div class="modes"><button data-m="0">PHOTO</button><button data-m="1">VIDEO</button>
+      <span class="rectime"></span><button class="micbtn"></button></div>
     <div class="tools">
       <button class="toolbtn" data-a="shutter">${icon('shutter')}<span>Shutter</span></button>
       <button class="release"></button>
       <button class="toolbtn" data-a="settings">${icon(settingsIcon)}<span>${settingsLabel}</span></button>
     </div></div>`);
   if (extra) el.querySelector('.modes').after(extra);
-  const modes = el.querySelectorAll('.modes button'), rel = el.querySelector('.release');
+  const row = el.querySelector('.modes'), modes = row.querySelectorAll('[data-m]'), rel = el.querySelector('.release');
+  const mic = row.querySelector('.micbtn'), time = row.querySelector('.rectime');
   const upd = () => {
     modes.forEach(b => b.classList.toggle('on', (b.dataset.m === '1') === videoMode));
     rel.className = 'release' + (recording ? ' rec' : videoMode ? ' video' : '');
+    row.classList.toggle('recording', recording);
+    mic.style.display = videoMode && !recording ? '' : 'none';
+    mic.innerHTML = icon(State.s.recordAudio ? 'mic' : 'micoff');
+    mic.classList.toggle('on', State.s.recordAudio);
+    mic.title = State.s.recordAudio ? 'Sound on: tap to record without sound' : 'Sound off: tap to record sound';
+  };
+  const tick = () => {
+    if (!recording) return;
+    const t = Math.floor((Date.now() - recStart) / 1000);
+    time.innerHTML = `● ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` + icon(State.s.recordAudio ? 'mic' : 'micoff', 'sm');
+    time.classList.toggle('mute', !State.s.recordAudio);
+    setTimeout(tick, 500);
   };
   modes.forEach(b => b.onclick = () => { videoMode = b.dataset.m === '1'; upd(); });
+  mic.onclick = () => { State.set('recordAudio', !State.s.recordAudio); toast(State.s.recordAudio ? 'Videos record sound' : 'Videos without sound'); };
   rel.onclick = () => {
-    if (videoMode) { recording = !recording; toast(recording ? 'Recording…' : 'Video saved'); }
+    if (videoMode) { recording = !recording; recStart = Date.now(); tick(); if (!recording) toast('Video saved'); }
     else { flash(); toast('Photo saved'); }
     upd();
   };
   el.querySelector('[data-a=shutter]').onclick = () => toast(isTiny() ? 'P2 Pro: shutter click' : 'Shutter…');
   el.querySelector('[data-a=settings]').onclick = onSettings;
-  upd();
+  bind(el, upd);
   return el;
 }
 /** Status badges (LIVE, CSV, Shutter) for the top bar. */

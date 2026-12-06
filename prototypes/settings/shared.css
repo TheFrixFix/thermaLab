@@ -37,6 +37,15 @@ svg.i.sm { width: 17px; height: 17px; }
 .modes { display: flex; justify-content: center; gap: 4px; height: 30px; align-items: center; }
 .modes button { padding: 6px 14px; font-size: 13px; font-weight: 600; letter-spacing: 1.6px; color: #ffffffb0; }
 .modes button.on { color: var(--gold); }
+.modes { position: relative; }
+.modes .micbtn { position: absolute; right: 0; top: 0; height: 30px; width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; color: #ffffff8a; }
+.modes .micbtn.on { color: var(--gold); }
+.modes .micbtn svg.i { width: 21px; height: 21px; }
+.modes .rectime { display: none; color: var(--red); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; align-items: center; gap: 8px; }
+.modes .rectime svg.i { width: 16px; height: 16px; }
+.modes .rectime.mute svg.i { color: #ffffff60; }
+.modes.recording [data-m] { display: none; }
+.modes.recording .rectime { display: flex; }
 .tools { display: flex; justify-content: space-evenly; align-items: center; }
 .toolbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #ffffffd0; width: 72px; }
 .toolbtn.disabled { opacity: .35; }

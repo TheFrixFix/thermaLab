@@ -26,6 +26,7 @@ All concepts keep their values in one shared store (localStorage), so a setting 
 - `c1c-peek.html`: round 2, a row of current values stays above the shutter and opens the matching tab
 - `c1d-side.html`: round 2, the open sheet replaces the toolbar and has vertical tabs on the left
 - `c1e-overlay.html`: round 2, the sheet floats over the screen so the picture keeps its size; dragging a slider makes the rest of the sheet transparent
+- `c1f-float.html`: round 2, like 1e but the sheet stops above the toolbar and the picture does not move; the mic button stays on the PHOTO / VIDEO row
 - `c2-strip.html`: a row of value chips above the shutter, each opens one large control
 - `c3-direct.html`: tap the colour bar, markers, clock or image to change them; top pills are status and settings at once
 - `c4-search.html`: search all settings and actions, with the controls inline in the results and pinned favourites
