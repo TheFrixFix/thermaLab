@@ -97,6 +97,11 @@ class FrameProcessor {
   /// Temperatures of the spots passed to [process] in the latest frame.
   final Map<int, double> spotTemps = <int, double>{};
 
+  /// Where each spot sat in the latest frame. Part of its printed key, so
+  /// a moved point shows its new spot at once instead of averaging in the
+  /// old one.
+  final Map<int, (int, int)> _spotAt = <int, (int, int)>{};
+
   /// Hottest/coldest reading of the latest frame (3x3 means), in °C;
   /// what the scale's ends aim at.
   double rawMinTemp = double.nan;
@@ -142,6 +147,7 @@ class FrameProcessor {
     displayAgc.reset();
     _printed.clear();
     spotTemps.clear();
+    _spotAt.clear();
     printedSpots.clear();
   }
 
@@ -267,6 +273,9 @@ class FrameProcessor {
 
     final double centerTemp = t.lookup(centerCount);
     spotTemps.clear();
+    _spotAt
+      ..clear()
+      ..addAll(spots);
     spots.forEach((int id, (int, int) at) {
       spotTemps[id] = t.lookup(spotCount(counts, f.width, f.height, at));
     });
@@ -308,11 +317,14 @@ class FrameProcessor {
     printedMax = _printed.update(#hottest, rawMaxTemp, rate);
     printedCentre = _printed.update(#centre, centerTemp, rate);
     printedSpots.clear();
+    final Set<Object> spotKeys = <Object>{};
     spotTemps.forEach((int id, double v) {
-      printedSpots[id] = _printed.update(('spot', id), v, rate);
+      final Object key = (#spot, id, _spotAt[id]);
+      spotKeys.add(key);
+      printedSpots[id] = _printed.update(key, v, rate);
     });
     _printed.retain(
-      (Object k) => k is! (String, int) || spotTemps.containsKey(k.$2),
+      (Object k) => k is! (Symbol, int, (int, int)?) || spotKeys.contains(k),
     );
     final double scaleRate = fixedScale ? 0 : agc.scaleRate;
     final double maxError = (scaleHigh - scaleLow) * agc.scaleCatchUp;
