@@ -310,46 +310,60 @@ class SettingsPage extends StatelessWidget {
             ListTile(
               enabled: !c.fixedScale,
               title: const Text('Colour scale speed'),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: SegmentedButton<ScaleSpeed>(
-                  showSelectedIcon: false,
-                  segments: const <ButtonSegment<ScaleSpeed>>[
-                    ButtonSegment<ScaleSpeed>(
-                      value: ScaleSpeed.calm,
-                      label: Text('Calm'),
-                    ),
-                    ButtonSegment<ScaleSpeed>(
-                      value: ScaleSpeed.normal,
-                      label: Text('Normal'),
-                    ),
-                    ButtonSegment<ScaleSpeed>(
-                      value: ScaleSpeed.fast,
-                      label: Text('Fast'),
-                    ),
-                  ],
-                  selected: <ScaleSpeed>{c.scaleSpeed},
-                  onSelectionChanged: c.fixedScale
-                      ? null
-                      : (Set<ScaleSpeed> v) => c.setScaleSpeed(v.first),
-                ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'How quickly the colours adjust when something hotter '
+                    'or colder comes into view or leaves it.',
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<ScaleSpeed>(
+                    showSelectedIcon: false,
+                    segments: const <ButtonSegment<ScaleSpeed>>[
+                      ButtonSegment<ScaleSpeed>(
+                        value: ScaleSpeed.calm,
+                        label: Text('Calm'),
+                      ),
+                      ButtonSegment<ScaleSpeed>(
+                        value: ScaleSpeed.normal,
+                        label: Text('Normal'),
+                      ),
+                      ButtonSegment<ScaleSpeed>(
+                        value: ScaleSpeed.fast,
+                        label: Text('Fast'),
+                      ),
+                    ],
+                    selected: <ScaleSpeed>{c.scaleSpeed},
+                    onSelectionChanged: c.fixedScale
+                        ? null
+                        : (Set<ScaleSpeed> v) => c.setScaleSpeed(v.first),
+                  ),
+                ],
               ),
             ),
             ListTile(
-              title: const Text('Number updates per second'),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: SegmentedButton<double>(
-                  showSelectedIcon: false,
-                  segments: const <ButtonSegment<double>>[
-                    ButtonSegment<double>(value: 1, label: Text('1')),
-                    ButtonSegment<double>(value: 2, label: Text('2')),
-                    ButtonSegment<double>(value: 5, label: Text('5')),
-                  ],
-                  selected: <double>{c.numberRate},
-                  onSelectionChanged: (Set<double> v) =>
-                      c.setNumberRate(v.first),
-                ),
+              title: const Text('Temperature refresh rate'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'How many times per second the temperatures on the '
+                    'image and the colour bar\'s numbers update.',
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<double>(
+                    showSelectedIcon: false,
+                    segments: const <ButtonSegment<double>>[
+                      ButtonSegment<double>(value: 1, label: Text('1 / s')),
+                      ButtonSegment<double>(value: 2, label: Text('2 / s')),
+                      ButtonSegment<double>(value: 5, label: Text('5 / s')),
+                    ],
+                    selected: <double>{c.numberRate},
+                    onSelectionChanged: (Set<double> v) =>
+                        c.setNumberRate(v.first),
+                  ),
+                ],
               ),
             ),
             ListTile(
