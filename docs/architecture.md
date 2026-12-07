@@ -123,7 +123,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
   the connect steps is in `probe_controller.dart`.
 - New marker or overlay element: `SceneData` and `ScenePainter`, layout in
   `scene_layout.dart`.
-- How temperatures become the picture's colours (scale, palette, sharpening): `ProbeController` builds the phone's picture and `assets/web/index.html` colours the stream's grid itself; change both together.
+- How temperatures become the picture's colours: noise filter on the temperatures, then brightness levels between the scale's ends, then sharpening, then the palette. Filtering first keeps sharpening from bringing the grain back. `FrameProcessor` filters the phone's picture and `ProbeController` does the rest; `assets/web/index.html` runs the same chain on the stream's grid itself; change both together.
 - Look of markers, scale or clock: the browser viewer draws them itself
   from the frame header, so change `scene_painter.dart` and its copy in
   `assets/web/index.html` together.
