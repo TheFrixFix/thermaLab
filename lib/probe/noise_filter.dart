@@ -6,7 +6,7 @@ import 'dart:typed_data';
 /// leaves about 43 % of the grain and two about 25 %, while an edge of
 /// 0.5 °C keeps its height in both. A second pass rather than a higher
 /// threshold, since 3x3 pixels are the most one pass can average; a lower
-/// threshold looked no different from off on a P2 Pro. Normal by default:
+/// threshold looked no different from off in testing. Normal by default:
 /// in testing it was clearly less noisy than light without looking
 /// smoothed.
 enum NoiseFiltering {
