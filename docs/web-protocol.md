@@ -11,7 +11,7 @@ Code: `lib/capture/live_server.dart`, `lib/capture/capture_service.dart`.
   scale settings) are in °C whatever the display unit; the browser converts
   them using the `temperatureUnit` setting (`celsius`, `fahrenheit`,
   `kelvin`), which it can also `set`.
-  `sharpening` is the edge sharpening level (`off`, `light`, `medium`, `strong`), which the browser can `set`; `sharpenAmount` is its strength, which the browser applies to its own picture with the same unsharp mask as the phone.
+  `sharpening` is the edge sharpening level (`off`, `light`, `medium`, `strong`), which the browser can `set`; `sharpenAmount` is its strength and `sharpenNoiseFloor` the noise threshold in °C, which the browser applies to its own picture with the same filter as the phone.
   Of the two rotations in the settings, `quarterTurns` is the phone's image rotation, which the browser's rotate button `set`s, and `pictureTurns` the turns the browser draws the picture with: the reading orientation of photos and videos, which also takes the phone's display orientation and mirroring into account.
 - **Browser → phone:** JSON commands, `{"c": "ack"}` after each frame (flow
   control, at most two frames in flight) and remote-control commands such as

@@ -87,9 +87,9 @@ class ViewSettings {
   bool mirror = false;
 
   /// Edge sharpening of the picture, like the camera's own crisp look.
-  /// Off by default: its light and dark halos are not temperatures, and it
-  /// boosts sensor noise.
-  Sharpening sharpening = Sharpening.off;
+  /// Light by default: its noise threshold and overshoot limit keep it
+  /// close to the measured picture.
+  Sharpening sharpening = Sharpening.light;
 
   ScaleOptions get scale => (
     fixedScale: fixedScale,
@@ -141,7 +141,7 @@ class ViewSettings {
     sharpening = enumByName(
       Sharpening.values,
       prefs.getString('sharpening'),
-      Sharpening.off,
+      Sharpening.light,
     );
     viewTurns = prefs.getInt('viewTurns') ?? 0;
     flatFieldEnabled = prefs.getBool('flatFieldEnabled') ?? true;
@@ -175,6 +175,7 @@ class ViewSettings {
     'mirror': mirror,
     'sharpening': sharpening.name,
     'sharpenAmount': sharpening.amount,
+    'sharpenNoiseFloor': sharpenNoiseFloor,
     'flatField': flatFieldEnabled,
     'flatFieldCalibrated': flatFieldCalibrated,
   };

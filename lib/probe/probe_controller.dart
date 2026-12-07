@@ -120,6 +120,12 @@ class ProbeController extends ChangeNotifier {
   /// Latest picture, built from the processed frame.
   ui.Image? image;
 
+  /// Reused for every picture: brightness levels and the sharpening
+  /// filter's buffers.
+  Float32List _levels = Float32List(0);
+  final Float32List _levelTable = Float32List(kTableSize);
+  final Sharpener _sharpener = Sharpener();
+
   /// Tap point for the spot reading and the one-point calibration.
   (int, int)? point;
 
@@ -541,11 +547,16 @@ class ProbeController extends ChangeNotifier {
     // Brightness level 0..255 per pixel (NaN without a temperature), then
     // optionally sharpened, then coloured. Sharpening changes only the
     // picture: temperatures, scale and readouts never see it.
-    Float32List levels = Float32List(w * h);
+    if (_levels.length != w * h) _levels = Float32List(w * h);
+    final Float32List levels = _levels;
+    // Sharpening's noise threshold in levels; for plain counts, whose
+    // noise in levels is unknown, none.
+    double threshold = 0;
     if (byTemperature) {
       final double span = math.max(hi - lo, 0.5);
+      threshold = sharpenNoiseFloor / span * 255;
       // Level per count, then per pixel.
-      final Float32List lut = Float32List(kTableSize);
+      final Float32List lut = _levelTable;
       for (int c = 0; c < kTableSize; c++) {
         final double temp = t.values[c];
         lut[c] = temp.isNaN
@@ -568,9 +579,7 @@ class ProbeController extends ChangeNotifier {
         levels[i] = (((counts[i] - lo) / span) * 255).clamp(0, 255).toDouble();
       }
     }
-    if (sharpening != Sharpening.off) {
-      levels = sharpenLevels(levels, w, h, sharpening.amount);
-    }
+    _sharpener.apply(levels, w, h, sharpening.amount, threshold: threshold);
     final Uint32List pixels = Uint32List(w * h);
     for (int i = 0; i < w * h; i++) {
       final double v = levels[i];

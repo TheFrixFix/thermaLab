@@ -105,8 +105,8 @@ class SheetTabContent extends StatelessWidget {
         ),
       ),
       const _Note(
-        'Crisper outlines, but adds rims of false colour around objects '
-        'and makes noise more visible.',
+        'Crisper outlines, limited so it adds no rims of false colour '
+        'around objects and barely makes noise more visible.',
       ),
       const _Sub('Image elements'),
       _Pad(
