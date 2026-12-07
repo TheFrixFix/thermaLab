@@ -180,6 +180,8 @@
       </nav>
       <section data-pane="look">
         <div class="row"><label for="sPalette">Palette</label><select id="sPalette"></select></div>
+        <div class="row"><label for="sSharpen">Sharpen edges</label>
+          <select id="sSharpen"><option value="off">Off</option><option value="light">Light</option><option value="medium">Medium</option><option value="strong">Strong</option></select></div>
         <div class="row"><label>Image elements</label>
           <label><input type="checkbox" id="lClock"> Clock</label>
           <label><input type="checkbox" id="lScale"> Scale</label>
@@ -394,14 +396,72 @@ function colorize() {
   const h = frame.h;
   if (off.width !== h.w || off.height !== h.h) { off.width = h.w; off.height = h.h; }
   const img = offCtx.createImageData(h.w, h.h);
-  const d = img.data, t = frame.temps, lo = h.lo, span = Math.max(h.hi - h.lo, 0.01);
-  for (let i = 0, j = 0; i < t.length; i++, j += 4) {
-    let k = Math.round(((t[i] / 10 - lo) / span) * 255);
-    k = k < 0 ? 0 : k > 255 ? 255 : k;
+  const t = frame.temps, lo = h.lo, span = Math.max(h.hi - h.lo, 0.01), n = t.length;
+  if (!levels || levels.length !== n) levels = new Float32Array(n);
+  const lv = levels;
+  for (let i = 0; i < n; i++) {
+    const k = ((t[i] / 10 - lo) / span) * 255;
+    lv[i] = k < 0 ? 0 : k > 255 ? 255 : k;
+  }
+  const st = h.settings || {};
+  if (st.sharpenAmount > 0) sharpen.apply(lv, h.w, h.h, st.sharpenAmount, (st.sharpenNoiseFloor || 0) / span * 255);
+  const d = img.data;
+  for (let i = 0, j = 0; i < lv.length; i++, j += 4) {
+    const k = Math.round(lv[i]);
     d[j] = lut[k * 3]; d[j + 1] = lut[k * 3 + 1]; d[j + 2] = lut[k * 3 + 2]; d[j + 3] = 255;
   }
   offCtx.putImageData(img, 0, 0);
 }
+
+// Edge sharpening of brightness levels 0..255, in place. Mirrors Sharpener
+// in sharpen.dart (the grid has no missing values): unsharp mask on a 5x5
+// mean weighted 1,2,3,2,1 per axis, border repeated; differences up to
+// `threshold` levels left out as noise; no pixel beyond the lightest or
+// darkest of its 3x3 neighbours. Two passes, buffers kept between frames.
+// Picture only.
+let levels = null;
+const sharpen = {
+  n: 0,
+  apply(a, w, h, amount, threshold) {
+    const n = w * h;
+    if (w < 2 || h < 2) return;
+    if (this.n !== n) {
+      this.n = n;
+      this.sum = new Float64Array(n); this.min = new Float64Array(n); this.max = new Float64Array(n);
+    }
+    const sum = this.sum, mins = this.min, maxs = this.max;
+    for (let row = 0; row < n; row += w) {
+      const last = row + w - 1;
+      let l2 = a[row], l1 = l2, c = l2, r1 = a[row + 1], r2 = w > 2 ? a[row + 2] : r1;
+      for (let i = row; i <= last; i++) {
+        sum[i] = l2 + r2 + 2 * (l1 + r1) + 3 * c;
+        let lo = l1 < c ? l1 : c, hi = l1 > c ? l1 : c;
+        if (r1 < lo) lo = r1;
+        if (r1 > hi) hi = r1;
+        mins[i] = lo; maxs[i] = hi;
+        l2 = l1; l1 = c; c = r1; r1 = r2;
+        r2 = i + 3 <= last ? a[i + 3] : a[last];
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      const u2 = (y > 1 ? y - 2 : 0) * w, u1 = (y > 0 ? y - 1 : 0) * w, at = y * w;
+      const d1 = (y + 1 < h ? y + 1 : h - 1) * w, d2 = (y + 2 < h ? y + 2 : h - 1) * w;
+      for (let x = 0; x < w; x++) {
+        const i = at + x, v = a[i];
+        const base = (sum[u2 + x] + sum[d2 + x] + 2 * (sum[u1 + x] + sum[d1 + x]) + 3 * sum[i]) / 81;
+        const d = v - base, e = (d < 0 ? -d : d) - threshold;
+        if (e <= 0) continue;
+        const s = v + amount * (d < 0 ? -e : e);
+        let lo = mins[u1 + x], hi = maxs[u1 + x];
+        if (mins[i] < lo) lo = mins[i];
+        if (mins[d1 + x] < lo) lo = mins[d1 + x];
+        if (maxs[i] > hi) hi = maxs[i];
+        if (maxs[d1 + x] > hi) hi = maxs[d1 + x];
+        a[i] = s < lo ? lo : s > hi ? hi : s;
+      }
+    }
+  },
+};
 
 // Draws image and annotations into ctx, fitted into cw x ch.
 function paintScene(cw, ch, fit, interactive) {
@@ -772,6 +832,7 @@ function syncControls(h) {
   $('rScaleUnit').hidden = s.scaleStyle !== 'simple';
   setIfIdle($('sAuto'), 'checked', s.autoShutter);
   setIfIdle($('sMirror'), 'checked', !!s.mirror);
+  setIfIdle($('sSharpen'), 'value', s.sharpening || 'medium');
   const csv = h.csv || {};
   setIfIdle($('sCsv'), 'checked', !!csv.enabled);
   if (csv.interval !== undefined) setIfIdle($('sCsvInterval'), 'value', String(csv.interval));
@@ -843,6 +904,7 @@ $('sScaleStyle').onchange = (e) => set('scaleStyle', e.target.value);
 $('sScaleUnit').onchange = (e) => set('scaleUnit', e.target.value);
 $('sAuto').onchange = (e) => set('autoShutter', e.target.checked);
 $('sMirror').onchange = (e) => set('mirror', e.target.checked);
+$('sSharpen').onchange = (e) => set('sharpening', e.target.value);
 $('sFlat').onchange = (e) => set('flatField', e.target.checked);
 $('sCsv').onchange = (e) => set('csvEnabled', e.target.checked);
 $('sCsvInterval').onchange = (e) => set('csvInterval', parseFloat(e.target.value));
