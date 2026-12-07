@@ -311,7 +311,17 @@ class _ViewerPageState extends State<ViewerPage> {
                     onCancel: () => _endArranging(keep: false),
                     onDone: () => _endArranging(keep: true),
                   )
-                else ...<Widget>[_secondaryBar(), _toolbar()],
+                else ...<Widget>[
+                  // Grows and shrinks instead of jumping, since the picture
+                  // and the open sheet above move with it.
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: _secondaryBar(),
+                  ),
+                  _toolbar(),
+                ],
               ],
             ),
           ),

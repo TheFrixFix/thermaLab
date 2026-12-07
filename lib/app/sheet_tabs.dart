@@ -408,21 +408,24 @@ class SheetTabContent extends StatelessWidget {
         value: capture.csv.enabled,
         onChanged: capture.csv.setEnabled,
       ),
-      if (capture.csv.enabled) ...<Widget>[
-        const _Sub('Log interval'),
-        _Pad(
-          _Seg<double>(
-            values: const <(double, String)>[
-              (0.5, '0.5 s'),
-              (1, '1 s'),
-              (5, '5 s'),
-              (10, '10 s'),
-            ],
-            selected: capture.csv.interval,
-            onSelect: capture.csv.setInterval,
+      _Reveal(
+        visible: capture.csv.enabled,
+        children: <Widget>[
+          const _Sub('Log interval'),
+          _Pad(
+            _Seg<double>(
+              values: const <(double, String)>[
+                (0.5, '0.5 s'),
+                (1, '1 s'),
+                (5, '5 s'),
+                (10, '10 s'),
+              ],
+              selected: capture.csv.interval,
+              onSelect: capture.csv.setInterval,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ];
   }
 
@@ -840,6 +843,30 @@ class _Pad extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: child,
+  );
+}
+
+/// Shows [children] only while [visible], fading them in and out while the
+/// space below grows and shrinks, so switching an option on or off does not
+/// make the rows under it jump.
+class _Reveal extends StatelessWidget {
+  const _Reveal({required this.visible, required this.children});
+
+  final bool visible;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => AnimatedCrossFade(
+    duration: const Duration(milliseconds: 220),
+    sizeCurve: Curves.easeOutCubic,
+    crossFadeState: visible
+        ? CrossFadeState.showSecond
+        : CrossFadeState.showFirst,
+    firstChild: const SizedBox(width: double.infinity),
+    secondChild: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
   );
 }
 
