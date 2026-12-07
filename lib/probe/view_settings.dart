@@ -297,6 +297,9 @@ class ViewSettings {
         await prefs.setInt('viewTurns', _chosenViewTurns);
       case 'autoViewTurns':
         if (value is! bool) return;
+        // Starts from what is shown until the sensor reports a tilt, so an
+        // old reading (or a phone lying flat) does not turn the display.
+        if (value && !autoViewTurns) _sensedViewTurns = _chosenViewTurns;
         autoViewTurns = value;
         await prefs.setBool('autoViewTurns', value);
       case 'mirror':

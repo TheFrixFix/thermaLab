@@ -14,6 +14,7 @@ import '../probe/probe_controller.dart';
 import '../render/geometry.dart';
 import '../render/scene_layout.dart';
 import '../render/scene_painter.dart';
+import 'display_turned.dart';
 import 'scene_builder.dart';
 import 'settings_sheet.dart';
 import 'sheet_tabs.dart' show measureLensShading;
@@ -102,24 +103,27 @@ class _ViewerPageState extends State<ViewerPage> {
     if (c.flatField != null || !mounted) return;
     final bool? setUp = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Lens shading not set up'),
-        content: const Text(
-          'Like most thermal cameras, this one reads the edges of the '
-          'picture a few degrees warmer than the centre. A one-time '
-          'measurement on an evenly warm surface corrects this. You can also '
-          'do it later under Settings › Camera.',
+      builder: (BuildContext context) => DisplayTurned(
+        controller: c,
+        child: AlertDialog(
+          title: const Text('Lens shading not set up'),
+          content: const Text(
+            'Like most thermal cameras, this one reads the edges of the '
+            'picture a few degrees warmer than the centre. A one-time '
+            'measurement on an evenly warm surface corrects this. You can also '
+            'do it later under Settings › Camera.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Later'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Set up now'),
+            ),
+          ],
         ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Later'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Set up now'),
-          ),
-        ],
       ),
     );
     if (setUp == true && mounted) await measureLensShading(context, c);
@@ -301,12 +305,13 @@ class _ViewerPageState extends State<ViewerPage> {
                       children: <Widget>[
                         Positioned.fill(child: Center(child: _sceneArea())),
                         // Turned like the overlays, so it reads upright
-                        // with the phone sideways.
+                        // with the phone sideways. Its own overlay keeps
+                        // slider bubbles and tooltips turned with it.
                         if (!_arranging)
                           Positioned.fill(
                             child: RotatedBox(
                               quarterTurns: c.screenTurns,
-                              child: sheet,
+                              child: Overlay.wrap(child: sheet),
                             ),
                           ),
                       ],
@@ -829,17 +834,24 @@ class _ToolButton extends StatelessWidget {
       onTap: onPressed,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        // Icon and label turn together, so the label stays readable.
-        child: AnimatedRotation(
-          turns: turns,
-          duration: const Duration(milliseconds: 250),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(icon, color: fg, size: 30),
-              const SizedBox(height: 2),
-              Text(label, style: TextStyle(color: fg, fontSize: 12)),
-            ],
+        // Icon and label turn together, so the label stays readable. The
+        // square box keeps them inside the toolbar in every orientation.
+        child: SizedBox.square(
+          dimension: 56,
+          child: AnimatedRotation(
+            turns: turns,
+            duration: const Duration(milliseconds: 250),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(icon, color: fg, size: 30),
+                  const SizedBox(height: 2),
+                  Text(label, style: TextStyle(color: fg, fontSize: 12)),
+                ],
+              ),
+            ),
           ),
         ),
       ),

@@ -32,18 +32,24 @@ class _T2sThermalAppState extends State<T2sThermalApp> {
   final VisibleCamera camera = VisibleCamera();
   late final CaptureService capture = CaptureService(controller, csv, camera);
   late final OverlayEngine overlay = OverlayEngine(controller, camera);
-  late final AutoOrientation orientation;
+
+  /// Started once the preferences are loaded, so a saved Auto rotation off
+  /// is known before the sensor could turn the app.
+  AutoOrientation? orientation;
 
   @override
   void initState() {
     super.initState();
-    controller.loadPreferences().then((_) => controller.autoConnect());
-    orientation = AutoOrientation(controller);
+    controller.loadPreferences().then((_) {
+      if (!mounted) return;
+      orientation = AutoOrientation(controller);
+      controller.autoConnect();
+    });
   }
 
   @override
   void dispose() {
-    orientation.dispose();
+    orientation?.dispose();
     overlay.dispose();
     camera.dispose();
     capture.dispose();

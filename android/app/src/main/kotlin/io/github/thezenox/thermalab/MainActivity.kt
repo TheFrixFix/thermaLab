@@ -71,8 +71,15 @@ class MainActivity : FlutterActivity() {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
                     tilt?.disable()
                     tilt = object : OrientationEventListener(this@MainActivity) {
+                        private var sent = Int.MIN_VALUE
+
+                        // In 5° steps and only on change: Dart decides the
+                        // quarter, it needs no more than that.
                         override fun onOrientationChanged(degrees: Int) {
-                            events.success(degrees)
+                            val step = if (degrees < 0) -1 else (degrees + 2) / 5 * 5 % 360
+                            if (step == sent) return
+                            sent = step
+                            events.success(step)
                         }
                     }.also { if (it.canDetectOrientation()) it.enable() }
                 }

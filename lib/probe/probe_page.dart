@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
 
+import '../app/display_turned.dart';
 import '../render/geometry.dart';
 import '../render/palette.dart';
 import '../t2s/t2s_frame.dart';
@@ -425,43 +426,46 @@ class _ProbePageState extends State<ProbePage> {
     final TemperatureUnit unit = c.temperatureUnit;
     final double? value = await showDialog<double>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('Known temperature'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              'Measure the same spot with the Xtherm app or a thermometer '
-              'and enter that value. Use a large, matte surface (a wall, '
-              'a book, a mug of water) and let the camera warm up for a '
-              'few minutes first. Tap the image first to calibrate a '
-              'point instead of the centre.',
-            ),
-            TextField(
-              controller: input,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                signed: true,
-                decimal: true,
+      builder: (BuildContext context) => DisplayTurned(
+        controller: c,
+        child: AlertDialog(
+          title: const Text('Known temperature'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Text(
+                'Measure the same spot with the Xtherm app or a thermometer '
+                'and enter that value. Use a large, matte surface (a wall, '
+                'a book, a mug of water) and let the camera warm up for a '
+                'few minutes first. Tap the image first to calibrate a '
+                'point instead of the centre.',
               ),
-              decoration: InputDecoration(suffixText: unit.symbol),
+              TextField(
+                controller: input,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  signed: true,
+                  decimal: true,
+                ),
+                decoration: InputDecoration(suffixText: unit.symbol),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                double.tryParse(input.text.replaceAll(',', '.')),
+              ),
+              child: const Text('Calibrate'),
             ),
           ],
         ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              context,
-              double.tryParse(input.text.replaceAll(',', '.')),
-            ),
-            child: const Text('Calibrate'),
-          ),
-        ],
       ),
     );
     if (value != null) await c.calibrateTo(unit.toCelsius(value));
