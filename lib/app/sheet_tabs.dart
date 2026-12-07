@@ -9,6 +9,7 @@ import '../overlay/overlay_feature.dart';
 import '../overlay/visible_camera.dart';
 import '../probe/display_agc.dart' show ScaleSpeed;
 import '../probe/probe_controller.dart';
+import '../probe/noise_filter.dart' show NoiseFiltering;
 import '../probe/probe_page.dart';
 import '../probe/view_settings.dart' show ViewSettings;
 import '../render/palette.dart';
@@ -94,28 +95,6 @@ class SheetTabContent extends StatelessWidget {
     return <Widget>[
       const _Sub('Palette'),
       _PaletteCards(c),
-      SwitchListTile(
-        title: const Text('Noise filter'),
-        subtitle: const Text(
-          'Smooths the grain of the picture. Measured temperatures '
-          'stay unfiltered.',
-        ),
-        value: c.noiseFilter,
-        onChanged: (bool v) => c.applySetting('noiseFilter', v),
-      ),
-      const _Sub('Sharpen edges'),
-      _Pad(
-        _Seg<Sharpening>(
-          values: <(Sharpening, String)>[
-            for (final Sharpening v in Sharpening.values) (v, v.label),
-          ],
-          selected: c.sharpening,
-          onSelect: (Sharpening v) => c.applySetting('sharpening', v.name),
-        ),
-      ),
-      const _Note(
-        'Filter to make outlines crisper. Slightly less accurate image.',
-      ),
       const _Sub('Image elements'),
       _Pad(
         Wrap(
@@ -168,6 +147,34 @@ class SheetTabContent extends StatelessWidget {
           icon: const Icon(Icons.open_with, size: 18),
           label: const Text('Move clock and scale'),
         ),
+      ),
+      const _Sub('Noise filter'),
+      _Pad(
+        _Seg<NoiseFiltering>(
+          values: <(NoiseFiltering, String)>[
+            for (final NoiseFiltering v in NoiseFiltering.values) (v, v.label),
+          ],
+          selected: c.noiseFiltering,
+          onSelect: (NoiseFiltering v) =>
+              c.applySetting('noiseFiltering', v.name),
+        ),
+      ),
+      const _Note(
+        'Smooths the grain of the picture. Measured temperatures stay '
+        'unfiltered.',
+      ),
+      const _Sub('Sharpen edges'),
+      _Pad(
+        _Seg<Sharpening>(
+          values: <(Sharpening, String)>[
+            for (final Sharpening v in Sharpening.values) (v, v.label),
+          ],
+          selected: c.sharpening,
+          onSelect: (Sharpening v) => c.applySetting('sharpening', v.name),
+        ),
+      ),
+      const _Note(
+        'Filter to make outlines crisper. Slightly less accurate image.',
       ),
       const _Sub('Orientation'),
       _Pad(

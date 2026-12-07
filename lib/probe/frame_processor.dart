@@ -89,11 +89,12 @@ class FrameProcessor {
   /// Smooths the picture, not the measurements.
   final NoiseFilter _noiseFilter = NoiseFilter();
 
-  /// Threshold and speckle limit of the noise filter in °C, as of the
-  /// latest picture it filtered; null while it is off or the frame is
-  /// shown by counts.
+  /// Threshold and speckle limit of the noise filter in °C and how often
+  /// it runs, as of the latest picture it filtered; null while it is off
+  /// or the frame is shown by counts.
   double? noiseThreshold;
   double? noiseSpeckleCap;
+  int? noisePasses;
 
   /// Whether the latest frame asked for a filtered picture, so the noise
   /// estimate starts afresh when the filter comes back on.
@@ -190,6 +191,7 @@ class FrameProcessor {
     _noiseFilter.reset();
     noiseThreshold = null;
     noiseSpeckleCap = null;
+    noisePasses = null;
     _filterActive = false;
     _filterDt = 0;
     _printed.clear();
@@ -200,7 +202,7 @@ class FrameProcessor {
 
   /// Processes one frame and returns what to draw: [picture], the
   /// temperatures to colour over [scaleLow]..[scaleHigh], noise filtered
-  /// if [noiseFilter] is on; or, when the frame is shown by counts, null
+  /// at [noiseFilter] unless that is off; or, when the frame is shown by counts, null
   /// and the counts in shown (auto-ranged by the caller). The picture is a
   /// buffer the next call overwrites, so colour it before then.
   ///
@@ -223,7 +225,7 @@ class FrameProcessor {
     required ScaleOptions scale,
     AgcParams agc = const AgcParams(),
     Map<int, (int, int)> spots = const <int, (int, int)>{},
-    bool noiseFilter = false,
+    NoiseFiltering noiseFilter = NoiseFiltering.off,
     bool draw = true,
   }) {
     final double now = _clock();
@@ -356,13 +358,14 @@ class FrameProcessor {
     final Uint16List shown = displaySource == DisplaySource.rawCounts
         ? f.counts
         : counts;
-    final bool filter = noiseFilter && showTemp;
+    final bool filter = noiseFilter != NoiseFiltering.off && showTemp;
     if (filter && !_filterActive) _noiseFilter.reset();
     _filterActive = filter;
     _filterDt += dt;
     if (!filter) {
       noiseThreshold = null;
       noiseSpeckleCap = null;
+      noisePasses = null;
     }
     if (!showTemp || !draw) return (shown: shown, picture: null);
     if (_picture.length != n) _picture = Float32List(n);
@@ -376,10 +379,12 @@ class FrameProcessor {
       f.width,
       f.height,
       _filterDt,
+      level: noiseFilter,
     );
     _filterDt = 0;
     noiseThreshold = _noiseFilter.threshold;
     noiseSpeckleCap = _noiseFilter.speckleCap;
+    noisePasses = noiseFilter.passes;
     return (shown: shown, picture: picture);
   }
 

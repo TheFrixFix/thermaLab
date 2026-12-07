@@ -104,6 +104,36 @@ void main() {
     });
   });
 
+  group('levels', () {
+    Float32List at(NoiseFiltering level, Float32List t) =>
+        Float32List.fromList(NoiseFilter().apply(t, w, h, 0, level: level));
+
+    test('normal smooths clearly more than light', () {
+      final Float32List t = noisy(0.065);
+      final double light = spread(at(NoiseFiltering.light, t)) / spread(t);
+      final double normal = spread(at(NoiseFiltering.normal, t)) / spread(t);
+      expect(spread(at(NoiseFiltering.off, t)), spread(t));
+      expect(light, inInclusiveRange(0.35, 0.6));
+      expect(normal, lessThan(light - 0.1));
+    });
+
+    test('normal still keeps an edge of 0.5 °C', () {
+      final Float32List t = noisy(
+        0.065,
+        base: (int x, int y) => x < 32 ? 20 : 20.5,
+      );
+      final Float32List out = at(NoiseFiltering.normal, t);
+      double left = 0;
+      double right = 0;
+      for (int y = 0; y < h; y++) {
+        left += out[y * w + 31];
+        right += out[y * w + 32];
+      }
+      expect(left / h, closeTo(20, 0.05));
+      expect(right / h, closeTo(20.5, 0.05));
+    });
+  });
+
   test('fast path matches the plain rule on every pixel', () {
     final Float32List t = noisy(0.12, seed: 7);
     t[3 * w + 3] = double.nan;

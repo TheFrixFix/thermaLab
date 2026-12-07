@@ -45,7 +45,7 @@ const ScaleOptions autoScale = (
   DisplaySource displaySource = DisplaySource.temperature,
   ScaleOptions scale = autoScale,
   AgcParams agc = const AgcParams(),
-  bool noiseFilter = false,
+  NoiseFiltering noiseFilter = NoiseFiltering.off,
   bool draw = true,
 }) => p.process(
   f,
@@ -363,7 +363,7 @@ void main() {
       final Float32List after = run(
         filtered,
         speckled(),
-        noiseFilter: true,
+        noiseFilter: NoiseFiltering.light,
       ).picture!;
       expect(filtered.noiseThreshold, isNotNull);
       expect(plain.noiseThreshold, isNull);
@@ -382,7 +382,7 @@ void main() {
       final r = run(
         p,
         speckled(),
-        noiseFilter: true,
+        noiseFilter: NoiseFiltering.light,
         displaySource: DisplaySource.correctedCounts,
       );
       expect(r.picture, isNull);
@@ -392,25 +392,44 @@ void main() {
 
     test('undrawn frames build no picture but keep the threshold', () {
       final FrameProcessor p = FrameProcessor();
-      run(p, speckled(), noiseFilter: true);
+      run(p, speckled(), noiseFilter: NoiseFiltering.light);
       final double thr = p.noiseThreshold!;
       expect(p.noiseSpeckleCap, closeTo(thr * 8 / 3, 1e-9));
-      final r = run(p, speckled(), noiseFilter: true, draw: false);
+      final r = run(
+        p,
+        speckled(),
+        noiseFilter: NoiseFiltering.light,
+        draw: false,
+      );
       expect(r.picture, isNull);
       expect(p.stats, isNotNull);
       expect(p.noiseThreshold, thr);
+    });
+
+    test('reports how often the filter ran, for the browser', () {
+      final FrameProcessor p = FrameProcessor();
+      run(p, speckled(), noiseFilter: NoiseFiltering.normal);
+      expect(p.noisePasses, 2);
+      run(p, speckled(), noiseFilter: NoiseFiltering.light);
+      expect(p.noisePasses, 1);
+      run(p, speckled());
+      expect(p.noisePasses, isNull);
     });
 
     test('noise estimate starts afresh after the filter was off', () {
       T2sFrame grainy() =>
           tinyFrame(16, 8, (int x, int y) => 1200 + (x * 5 + y * 3) % 7);
       final FrameProcessor p = FrameProcessor();
-      run(p, tinyFrame(16, 8, (int x, int y) => 1200), noiseFilter: true);
+      run(
+        p,
+        tinyFrame(16, 8, (int x, int y) => 1200),
+        noiseFilter: NoiseFiltering.light,
+      );
       expect(p.noiseThreshold, NoiseFilter.minThreshold);
       run(p, grainy());
       expect(p.noiseThreshold, isNull);
       // Without the restart the quiet floor would rise only over seconds.
-      run(p, grainy(), noiseFilter: true);
+      run(p, grainy(), noiseFilter: NoiseFiltering.light);
       expect(p.noiseThreshold, NoiseFilter.maxThreshold);
     });
   });

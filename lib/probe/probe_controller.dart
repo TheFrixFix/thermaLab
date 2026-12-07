@@ -21,6 +21,7 @@ import 'calibration_store.dart';
 import 'camera_connection.dart';
 import 'display_agc.dart';
 import 'frame_processor.dart';
+import 'noise_filter.dart' show NoiseFiltering;
 import 'measure_point.dart';
 import 'probe_state.dart';
 import 'shutter_control.dart';
@@ -318,6 +319,10 @@ class ProbeController extends ChangeNotifier {
   /// Speckle limit belonging to [noiseThreshold].
   double? get noiseSpeckleCap => _processor.noiseSpeckleCap;
 
+  /// How often the noise filter ran over the latest picture, null while
+  /// it is off.
+  int? get noisePasses => _processor.noisePasses;
+
   void setPoint((int, int)? p) {
     point = p;
     notifyListeners();
@@ -343,7 +348,7 @@ class ProbeController extends ChangeNotifier {
   ScaleUnit get scaleUnit => _view.scaleUnit;
   bool get flatFieldEnabled => _view.flatFieldEnabled;
   bool get mirror => _view.mirror;
-  bool get noiseFilter => _view.noiseFilter;
+  NoiseFiltering get noiseFiltering => _view.noiseFiltering;
   Sharpening get sharpening => _view.sharpening;
 
   Future<void> loadPreferences() async {
@@ -498,7 +503,7 @@ class ProbeController extends ChangeNotifier {
           spots: <int, (int, int)>{
             for (final MeasurePoint p in _points.points) p.id: (p.x, p.y),
           },
-          noiseFilter: _view.noiseFilter,
+          noiseFilter: _view.noiseFiltering,
           // While the previous picture is still decoding this one is dropped.
           draw: !_rendering,
         );

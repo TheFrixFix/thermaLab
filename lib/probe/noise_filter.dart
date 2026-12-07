@@ -1,6 +1,25 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+/// How strongly the picture's grain is smoothed, chosen by the user:
+/// [passes] is how often the filter runs. On a plain surface one pass
+/// leaves about 43 % of the grain and two about 25 %, while an edge of
+/// 0.5 °C keeps its height in both. A second pass rather than a higher
+/// threshold, since 3x3 pixels are the most one pass can average; a lower
+/// threshold looked no different from off on a P2 Pro. Normal by default:
+/// in testing it was clearly less noisy than light without looking
+/// smoothed.
+enum NoiseFiltering {
+  off(0, 'Off'),
+  light(1, 'Light'),
+  normal(2, 'Normal');
+
+  const NoiseFiltering(this.passes, this.label);
+
+  final int passes;
+  final String label;
+}
+
 /// Light noise filter for the picture only: a 3x3 sigma filter with a
 /// speckle rule, on temperatures in °C. Measured temperatures, markers,
 /// the scale and readouts never see it.
@@ -19,10 +38,12 @@ import 'dart:typed_data';
 /// whose floor is tracked over time (fast down, slow up), so texture and
 /// motion do not raise it. Chosen on a P2 Pro, where it comes out at about
 /// 0.15 °C; the recordings and analysis are on the research/display-agc
-/// branch.
+/// branch. The user's [NoiseFiltering] level sets how often the filter
+/// runs.
 ///
-/// The web viewer runs a copy of [sigmaFilter] with the [threshold] and
-/// [speckleCap] the phone sends, so the constants live only here.
+/// The web viewer runs a copy of [sigmaFilter] with the [threshold],
+/// [speckleCap] and number of passes the phone sends, so the constants
+/// live only here.
 class NoiseFilter {
   /// Threshold as a multiple of [estimateNoise]'s value.
   static const double thresholdPerNoise = 7;
@@ -40,6 +61,7 @@ class NoiseFilter {
 
   double? _noise;
   Float32List _out = Float32List(0);
+  Float32List _pass = Float32List(0);
   final Uint32List _count = Uint32List(_bins + 1);
   final Float64List _sum = Float64List(_bins + 1);
 
@@ -55,9 +77,16 @@ class NoiseFilter {
   /// the camera may have changed meanwhile).
   void reset() => _noise = null;
 
-  /// Filters [temps] (°C per pixel, NaN where unknown), [dt] seconds after
-  /// the previous call. The result is overwritten by the next call.
-  Float32List apply(Float32List temps, int width, int height, double dt) {
+  /// Filters [temps] (°C per pixel, NaN where unknown) at [level], [dt]
+  /// seconds after the previous call. The noise estimate does not depend
+  /// on the level. The result is overwritten by the next call.
+  Float32List apply(
+    Float32List temps,
+    int width,
+    int height,
+    double dt, {
+    NoiseFiltering level = NoiseFiltering.normal,
+  }) {
     final double? estimate = estimateNoise(
       temps,
       width,
@@ -76,11 +105,24 @@ class NoiseFilter {
     }
     if (_out.length != temps.length) _out = Float32List(temps.length);
     final double? thr = threshold;
-    if (thr == null) {
+    if (thr == null || level.passes == 0) {
       _out.setAll(0, temps);
-    } else {
-      sigmaFilter(temps, _out, width, height, thr, speckleCap);
+      return _out;
     }
+    // Every pass but the last into a scratch buffer, so the last one
+    // lands in the result.
+    Float32List src = temps;
+    for (int p = 1; p < level.passes; p++) {
+      if (_pass.length != temps.length) _pass = Float32List(temps.length);
+      final Float32List dst = identical(src, _pass) ? _out : _pass;
+      sigmaFilter(src, dst, width, height, thr, speckleCap);
+      src = dst;
+    }
+    if (identical(src, _out)) {
+      _pass.setAll(0, _out);
+      src = _pass;
+    }
+    sigmaFilter(src, _out, width, height, thr, speckleCap);
     return _out;
   }
 }
