@@ -37,7 +37,11 @@ const List<KnownCamera> kKnownCameras = <KnownCamera>[
     revision: HardwareRevision.v2,
   ),
   // Realtek bridge used by InfiRay's Tiny1-C modules.
-  KnownCamera('0bda:5830', 'InfiRay P2 Pro / Topdon TC001', CameraFamily.tiny1c),
+  KnownCamera(
+    '0bda:5830',
+    'InfiRay P2 Pro / Topdon TC001',
+    CameraFamily.tiny1c,
+  ),
 ];
 
 KnownCamera? knownCamera(String usbId) {
@@ -91,7 +95,9 @@ const List<(int, int)> _tiny1cImages = <(int, int)>[
 /// Picks protocol and video mode: a known USB ID decides the family, and
 /// the characteristic stream sizes decide otherwise.
 StreamChoice? chooseStream(List<OfferedMode> modes, KnownCamera? known) {
-  final List<OfferedMode> raw = modes.where((OfferedMode m) => m.uncompressed).toList();
+  final List<OfferedMode> raw = modes
+      .where((OfferedMode m) => m.uncompressed)
+      .toList();
   OfferedMode? find(int w, int h) {
     for (final OfferedMode m in raw) {
       if (m.width == w && m.height == h) return m;
@@ -103,7 +109,11 @@ StreamChoice? chooseStream(List<OfferedMode> modes, KnownCamera? known) {
     for (final (int w, int h) in _xthermImages) {
       final OfferedMode? m = find(w, h + 4);
       if (m != null) {
-        return StreamChoice(CameraFamily.xtherm, m.index, '$why, ${w}x${h + 4} stream');
+        return StreamChoice(
+          CameraFamily.xtherm,
+          m.index,
+          '$why, ${w}x${h + 4} stream',
+        );
       }
     }
     return null;
@@ -113,7 +123,11 @@ StreamChoice? chooseStream(List<OfferedMode> modes, KnownCamera? known) {
     for (final (int w, int h) in _tiny1cImages) {
       final OfferedMode? m = find(w, h * 2);
       if (m != null) {
-        return StreamChoice(CameraFamily.tiny1c, m.index, '$why, ${w}x${h * 2} stream');
+        return StreamChoice(
+          CameraFamily.tiny1c,
+          m.index,
+          '$why, ${w}x${h * 2} stream',
+        );
       }
     }
     return null;
@@ -121,8 +135,9 @@ StreamChoice? chooseStream(List<OfferedMode> modes, KnownCamera? known) {
 
   if (known != null) {
     final String why = 'known camera ${known.name}';
-    final StreamChoice? c =
-        known.family == CameraFamily.tiny1c ? tiny1c(why) : xtherm(why);
+    final StreamChoice? c = known.family == CameraFamily.tiny1c
+        ? tiny1c(why)
+        : xtherm(why);
     if (c != null) return c;
   }
   return xtherm('stream with 4 metadata rows') ??

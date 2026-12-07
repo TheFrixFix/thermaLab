@@ -82,9 +82,11 @@ class CameraConnection {
     try {
       devices = await camera.listUsbDevices();
       for (final UvcUsbDevice d in devices) {
-        _log('Found ${d.displayName} ${usbId(d.vendorId, d.productId)} '
-            'manufacturer="${d.manufacturerName}" product="${d.productName}" '
-            'serial="${d.serialNumber}"');
+        _log(
+          'Found ${d.displayName} ${usbId(d.vendorId, d.productId)} '
+          'manufacturer="${d.manufacturerName}" product="${d.productName}" '
+          'serial="${d.serialNumber}"',
+        );
       }
       if (devices.isEmpty) _log('No UVC device found');
     } catch (e) {
@@ -97,8 +99,10 @@ class CameraConnection {
   /// only device at all. Null when the choice is not clear.
   UvcUsbDevice? autoConnectCandidate() {
     final List<UvcUsbDevice> known = devices
-        .where((UvcUsbDevice d) =>
-            knownCamera(usbId(d.vendorId, d.productId)) != null)
+        .where(
+          (UvcUsbDevice d) =>
+              knownCamera(usbId(d.vendorId, d.productId)) != null,
+        )
         .toList();
     final List<UvcUsbDevice> pick = known.isNotEmpty ? known : devices;
     return pick.length == 1 ? pick.first : null;
@@ -154,9 +158,11 @@ class CameraConnection {
       policy: UvcPreviewPolicy.sequenceOnly,
       timeout: const Duration(seconds: 6),
     );
-    _log('Preview start: success=${result.success} '
-        'frames=${result.validFrameCount} errors=${result.errorCount} '
-        '${result.lastError ?? ''}');
+    _log(
+      'Preview start: success=${result.success} '
+      'frames=${result.validFrameCount} errors=${result.errorCount} '
+      '${result.lastError ?? ''}',
+    );
     if (!result.success) {
       state.status = 'Stream did not start';
       return false;

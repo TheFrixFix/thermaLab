@@ -27,8 +27,7 @@ Uint8List buildFrame({
   const int base = w * 192;
   final ByteData d = ByteData(words * 2);
   void u16(int index, int v) => d.setUint16(index * 2, v, Endian.little);
-  void f32(int index, double v) =>
-      d.setFloat32(index * 2, v, Endian.little);
+  void f32(int index, double v) => d.setFloat32(index * 2, v, Endian.little);
 
   for (int i = 0; i < base; i++) {
     u16(i, imageValue);

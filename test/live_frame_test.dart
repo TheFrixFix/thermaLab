@@ -13,7 +13,9 @@ void main() {
       final int len = ByteData.sublistView(msg).getUint32(0, Endian.little);
       expect(jsonDecode(utf8.decode(msg.sublist(4, 4 + len))), header);
       final int start = 4 + len + ((4 + len) % 2);
-      final Int16List decoded = msg.buffer.asByteData(start).buffer
+      final Int16List decoded = msg.buffer
+          .asByteData(start)
+          .buffer
           .asInt16List(start, 3);
       expect(decoded, temps);
     }
@@ -21,7 +23,16 @@ void main() {
 
   test('row-delta coding round-trips in 0.1 °C', () {
     // 1/50 °C input: 20.00, 20.10, (no value), 21.00 | 30.00, 29.90
-    final Int16List grid = Int16List.fromList(<int>[1000, 1005, -32768, 1050, 1500, 1495, 1495, 1495]);
+    final Int16List grid = Int16List.fromList(<int>[
+      1000,
+      1005,
+      -32768,
+      1050,
+      1500,
+      1495,
+      1495,
+      1495,
+    ]);
     final Int16List coded = deltaEncodeTenths(grid, 4);
     final List<int> decoded = <int>[];
     for (int row = 0; row < coded.length; row += 4) {

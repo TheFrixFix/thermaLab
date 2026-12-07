@@ -49,8 +49,10 @@ class FlatField {
 
     // Least squares via normal equations on a subsample of pixels.
     final int m = _terms.length;
-    final List<Float64List> ata =
-        List<Float64List>.generate(m, (_) => Float64List(m));
+    final List<Float64List> ata = List<Float64List>.generate(
+      m,
+      (_) => Float64List(m),
+    );
     final Float64List atb = Float64List(m);
     final Float64List row = Float64List(m);
     for (int y = 0; y < height; y += 2) {

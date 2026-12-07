@@ -25,9 +25,11 @@ void main() {
       ]);
     }
 
-    final FlatField ff = FlatField.fit(<Uint16List>[
-      for (int i = 0; i < 5; i++) frame(i),
-    ], w, h)!;
+    final FlatField ff = FlatField.fit(
+      <Uint16List>[for (int i = 0; i < 5; i++) frame(i)],
+      w,
+      h,
+    )!;
     expect(ff.maxOffset, closeTo(80, 5));
 
     final Uint16List out = ff.apply(frame(42));

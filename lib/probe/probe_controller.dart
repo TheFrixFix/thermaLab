@@ -39,9 +39,13 @@ export '../t2s/temperature_unit.dart' show TemperatureUnit;
 /// callers need only this class.
 class ProbeController extends ChangeNotifier {
   ProbeController() {
-    _deviceEventsSub = _connection.camera.deviceEvents.listen((UvcDeviceEvent event) {
-      log('USB ${event.type.name}: ${event.device.displayName} '
-          '(${usbId(event.device.vendorId, event.device.productId)})');
+    _deviceEventsSub = _connection.camera.deviceEvents.listen((
+      UvcDeviceEvent event,
+    ) {
+      log(
+        'USB ${event.type.name}: ${event.device.displayName} '
+        '(${usbId(event.device.vendorId, event.device.productId)})',
+      );
       if (event.type == UvcDeviceEventType.detached &&
           event.device.deviceId == device?.deviceId) {
         unawaited(disconnect(keepLog: true));
@@ -52,7 +56,9 @@ class ProbeController extends ChangeNotifier {
         refreshDevices();
       }
     });
-    _streamErrorSub = _connection.camera.streamErrors.listen((UvcStreamError e) {
+    _streamErrorSub = _connection.camera.streamErrors.listen((
+      UvcStreamError e,
+    ) {
       log('Stream error: ${e.message}');
     });
   }
@@ -180,8 +186,7 @@ class ProbeController extends ChangeNotifier {
 
   /// Writes emissivity 0.95, 20 °C ambient/reflected, 1 m distance and
   /// commits them. Needed once on units that still report emissivity 0.02.
-  Future<void> writeDefaultParameters() =>
-      _connection.writeDefaultParameters();
+  Future<void> writeDefaultParameters() => _connection.writeDefaultParameters();
 
   // ---------------------------------------------------------------------
   // Shutter
@@ -345,8 +350,7 @@ class ProbeController extends ChangeNotifier {
   double get numberRate => _view.numberRate;
   Future<void> setNumberRate(double value) => _view.setNumberRate(value);
 
-  void setDisplaySource(DisplaySource source) =>
-      _view.setDisplaySource(source);
+  void setDisplaySource(DisplaySource source) => _view.setDisplaySource(source);
 
   Future<void> setPalette(Palette p) => _view.setPalette(p);
 
@@ -483,16 +487,18 @@ class ProbeController extends ChangeNotifier {
                 'level=${t.shutterLevel.toStringAsFixed(0)} '
                 'refMean=${correction?.referenceMean.toStringAsFixed(0)} '
                 'eps=${meta.emissivity.toStringAsFixed(3)} ';
-      debugPrint('[probe] stats fps=${fps.toStringAsFixed(1)} '
-          'rendered=${frameTick.value - _ticksAtLastStats} '
-          'mean=${s.meanCount.toStringAsFixed(0)} std=${s.stdDev.toStringAsFixed(1)} '
-          'structure=${blockStdDev(counts, f.width, f.height).toStringAsFixed(1)} '
-          'centre=${s.centerTemp.toStringAsFixed(2)}C '
-          'centreAlt=${s.centerTempAlt.toStringAsFixed(2)}C '
-          'min=${s.minTemp.toStringAsFixed(1)} '
-          'max=${s.maxTemp.toStringAsFixed(1)} '
-          '$detail'
-          'corr=${correction != null} rev=${settings.revision.name}');
+      debugPrint(
+        '[probe] stats fps=${fps.toStringAsFixed(1)} '
+        'rendered=${frameTick.value - _ticksAtLastStats} '
+        'mean=${s.meanCount.toStringAsFixed(0)} std=${s.stdDev.toStringAsFixed(1)} '
+        'structure=${blockStdDev(counts, f.width, f.height).toStringAsFixed(1)} '
+        'centre=${s.centerTemp.toStringAsFixed(2)}C '
+        'centreAlt=${s.centerTempAlt.toStringAsFixed(2)}C '
+        'min=${s.minTemp.toStringAsFixed(1)} '
+        'max=${s.maxTemp.toStringAsFixed(1)} '
+        '$detail'
+        'corr=${correction != null} rev=${settings.revision.name}',
+      );
       _ticksAtLastStats = ticksNow;
     }
 
@@ -542,10 +548,8 @@ class ProbeController extends ChangeNotifier {
       }
       final double span = math.max(1, hi - lo).toDouble();
       for (int i = 0; i < w * h; i++) {
-        pixels[i] = colors[(((counts[i] - lo) / span) * 255).round().clamp(
-          0,
-          255,
-        )];
+        pixels[i] =
+            colors[(((counts[i] - lo) / span) * 255).round().clamp(0, 255)];
       }
     }
     _rendering = true;

@@ -18,12 +18,20 @@ void main() {
         final (double u, double v) = displayToSensor(a, b, turns);
         expect(u, closeTo(p.$1, 1e-12), reason: 'turns $turns');
         expect(v, closeTo(p.$2, 1e-12), reason: 'turns $turns');
-        final (double ma, double mb) =
-            sensorToDisplay(p.$1, p.$2, turns, mirror: true);
+        final (double ma, double mb) = sensorToDisplay(
+          p.$1,
+          p.$2,
+          turns,
+          mirror: true,
+        );
         expect(ma, closeTo(1 - a, 1e-12));
         expect(mb, closeTo(b, 1e-12));
-        final (double mu, double mv) =
-            displayToSensor(ma, mb, turns, mirror: true);
+        final (double mu, double mv) = displayToSensor(
+          ma,
+          mb,
+          turns,
+          mirror: true,
+        );
         expect(mu, closeTo(p.$1, 1e-12));
         expect(mv, closeTo(p.$2, 1e-12));
       }

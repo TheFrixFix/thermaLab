@@ -163,8 +163,14 @@ void paintScene(Canvas canvas, Size size, SceneData data) {
   // and a phone screen look alike.
   final double unit = size.shortestSide / 360.0;
   for (int i = 0; i < data.markers.length; i++) {
-    _paintMarker(canvas, size, data, data.markers[i], unit,
-        highlighted: i == data.highlightedMarker);
+    _paintMarker(
+      canvas,
+      size,
+      data,
+      data.markers[i],
+      unit,
+      highlighted: i == data.highlightedMarker,
+    );
   }
   if (data.layout.showScale) _paintScale(canvas, size, data, unit);
   if (data.layout.showClock) _paintTimestamp(canvas, size, data, unit);
@@ -206,12 +212,7 @@ double _unit(Size size) => size.shortestSide / 360.0;
 Rect _place(Size size, Offset pos, double w, double h, double margin) {
   final double freeW = math.max(0, size.width - 2 * margin - w);
   final double freeH = math.max(0, size.height - 2 * margin - h);
-  return Rect.fromLTWH(
-    margin + pos.dx * freeW,
-    margin + pos.dy * freeH,
-    w,
-    h,
-  );
+  return Rect.fromLTWH(margin + pos.dx * freeW, margin + pos.dy * freeH, w, h);
 }
 
 /// Draws the part of the camera picture that matches the thermal view.
@@ -282,8 +283,12 @@ const List<Shadow> _textShadow = <Shadow>[
   Shadow(blurRadius: 1, color: Colors.black),
 ];
 
-TextPainter _text(String s, double fontSize, Color color,
-    {FontWeight weight = FontWeight.w600}) {
+TextPainter _text(
+  String s,
+  double fontSize,
+  Color color, {
+  FontWeight weight = FontWeight.w600,
+}) {
   return TextPainter(
     text: TextSpan(
       text: s,
@@ -395,8 +400,11 @@ void _paintMarker(
   dy = dy.clamp(2 * unit, size.height - tp.height - 2 * unit);
   final Offset textAt = Offset(dx, dy);
   if (data.labelOutline > 0) {
-    _outlined(text, 12.5 * unit, data.labelOutline == 2 ? 4.5 * unit : 2.6 * unit)
-        .paint(canvas, textAt);
+    _outlined(
+      text,
+      12.5 * unit,
+      data.labelOutline == 2 ? 4.5 * unit : 2.6 * unit,
+    ).paint(canvas, textAt);
   }
   tp.paint(canvas, textAt);
 }
@@ -448,13 +456,22 @@ _ScaleGeometry _scaleGeometry(Size size, SceneData data) {
       ),
   ];
   final double labelW = labels.map((TextPainter t) => t.width).reduce(math.max);
-  final TextPainter unitLabel =
-      _text(tu.symbol, 10 * unit, Colors.white70, weight: FontWeight.w500);
+  final TextPainter unitLabel = _text(
+    tu.symbol,
+    10 * unit,
+    Colors.white70,
+    weight: FontWeight.w500,
+  );
   final double plateW = labelW + 10 * unit + barW + 4 * unit;
   final double top = 6 * unit + unitLabel.height + 2 * unit;
   final double plateH = top + barH + 8 * unit;
-  final Rect plate =
-      _place(size, data.layout.scalePos, plateW, plateH, 6 * unit);
+  final Rect plate = _place(
+    size,
+    data.layout.scalePos,
+    plateW,
+    plateH,
+    6 * unit,
+  );
   final Rect bar = Rect.fromLTWH(
     plate.right - 4 * unit - barW,
     plate.top + top,
@@ -508,10 +525,7 @@ void _paintScale(Canvas canvas, Size size, SceneData data, double unit) {
   for (int i = 0; i < ticks; i++) {
     final double y = bar.top + bar.height * i / (ticks - 1);
     final TextPainter tp = g.labels[i];
-    tp.paint(
-      canvas,
-      Offset(bar.left - 5 * unit - tp.width, y - tp.height / 2),
-    );
+    tp.paint(canvas, Offset(bar.left - 5 * unit - tp.width, y - tp.height / 2));
     canvas.drawLine(
       Offset(bar.left - 3 * unit, y),
       Offset(bar.left, y),
@@ -628,18 +642,8 @@ _SimpleScaleGeometry _simpleScaleGeometry(Size size, SceneData data) {
     pillW,
     pillH,
   );
-  final Rect bar = Rect.fromLTWH(
-    right - barW,
-    highRect.bottom,
-    barW,
-    barH,
-  );
-  final Rect lowRect = Rect.fromLTWH(
-    right - pillW,
-    bar.bottom,
-    pillW,
-    pillH,
-  );
+  final Rect bar = Rect.fromLTWH(right - barW, highRect.bottom, barW, barH);
+  final Rect lowRect = Rect.fromLTWH(right - pillW, bar.bottom, pillW, pillH);
   _Pill? unitPillAt(double rightEdge, double centreY, {bool atBar = false}) =>
       unitText == null
       ? null

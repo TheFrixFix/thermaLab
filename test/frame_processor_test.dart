@@ -137,31 +137,28 @@ void main() {
 
     test('robust range kept when wider than the minimum span', () {
       final FrameProcessor p = FrameProcessor();
-      run(p, ramp(), scale: (
-        fixedScale: false,
-        fixedMin: 15,
-        fixedMax: 40,
-        minSpan: 2,
-      ));
+      run(
+        p,
+        ramp(),
+        scale: (fixedScale: false, fixedMin: 15, fixedMax: 40, minSpan: 2),
+      );
       expect(p.scaleLow, closeTo(19.95, 1e-4));
       expect(p.scaleHigh, closeTo(26.35, 1e-4));
     });
 
     test('fixed scale wins, unless its range is empty', () {
       final FrameProcessor p = FrameProcessor();
-      run(p, ramp(), scale: (
-        fixedScale: true,
-        fixedMin: 15,
-        fixedMax: 40,
-        minSpan: 10,
-      ));
+      run(
+        p,
+        ramp(),
+        scale: (fixedScale: true, fixedMin: 15, fixedMax: 40, minSpan: 10),
+      );
       expect((p.scaleLow, p.scaleHigh), (15.0, 40.0));
-      run(p, ramp(), scale: (
-        fixedScale: true,
-        fixedMin: 30,
-        fixedMax: 30,
-        minSpan: 10,
-      ));
+      run(
+        p,
+        ramp(),
+        scale: (fixedScale: true, fixedMin: 30, fixedMax: 30, minSpan: 10),
+      );
       expect(p.scaleLow, closeTo(19.59, 1e-4));
     });
 
@@ -209,8 +206,12 @@ void main() {
       List<double> coeffs() => <double>[
         for (int i = 0; i < 15; i++) i == 3 ? 50 : 0,
       ];
-      run(p, f, flatField: FlatField.fromCoefficients(16, 8, coeffs()),
-          flatFieldEnabled: false);
+      run(
+        p,
+        f,
+        flatField: FlatField.fromCoefficients(16, 8, coeffs()),
+        flatFieldEnabled: false,
+      );
       expect(p.processedCounts, same(f.counts));
       run(p, f, flatField: FlatField.fromCoefficients(16, 4, coeffs()));
       expect(p.processedCounts, same(f.counts));
@@ -359,10 +360,7 @@ void main() {
       );
       expect(p.stats!.centerTempAlt, alt.lookup(p.stats!.centerCount));
       expect(p.stats!.pointTempAlt, alt.lookup(p.stats!.pointCount!));
-      expect(
-        p.stats!.centerTemp,
-        tableFor(f, v2).lookup(p.stats!.centerCount),
-      );
+      expect(p.stats!.centerTemp, tableFor(f, v2).lookup(p.stats!.centerCount));
     });
 
     test('V2 shutter reference anchored at the model or reference mean', () {
@@ -383,8 +381,12 @@ void main() {
       run(p, f, settings: v2, correction: c, anchorToModel: false);
       expect(p.processedCounts, c.apply(f.counts));
       // V1 cameras correct themselves: the reference is ignored.
-      run(p, f, settings: v2.copyWith(revision: HardwareRevision.v1),
-          correction: c);
+      run(
+        p,
+        f,
+        settings: v2.copyWith(revision: HardwareRevision.v1),
+        correction: c,
+      );
       expect(p.processedCounts, same(f.counts));
     });
   });

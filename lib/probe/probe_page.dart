@@ -191,8 +191,8 @@ class _ProbePageState extends State<ProbePage> {
   Widget _scaleBar() {
     final FrameStats? s = c.stats;
     if (s == null) return const SizedBox.shrink();
-    final bool temp = c.displaySource == DisplaySource.temperature &&
-        !s.centerTemp.isNaN;
+    final bool temp =
+        c.displaySource == DisplaySource.temperature && !s.centerTemp.isNaN;
     String fmt(double v) =>
         temp ? c.temperatureUnit.format(v) : v.toStringAsFixed(0);
     return Row(
@@ -367,9 +367,7 @@ class _ProbePageState extends State<ProbePage> {
           child: const Text('Shutter click'),
         ),
         OutlinedButton(
-          onPressed: idle
-              ? () => c.sendCommand(0x8004, 'raw mode')
-              : null,
+          onPressed: idle ? () => c.sendCommand(0x8004, 'raw mode') : null,
           child: const Text('Raw mode'),
         ),
         OutlinedButton(
@@ -553,6 +551,7 @@ class _OverlayPainter extends CustomPainter {
       );
       return Offset(a * size.width, b * size.height);
     }
+
     final Paint stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
@@ -595,4 +594,3 @@ class _OverlayPainter extends CustomPainter {
   @override
   bool shouldRepaint(_OverlayPainter old) => true;
 }
-

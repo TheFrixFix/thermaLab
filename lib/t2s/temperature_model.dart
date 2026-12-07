@@ -137,8 +137,9 @@ class TemperatureTable {
     final double tableOffset =
         meta.cal00 - (cal00Correction > 0 ? cal00Correction : 0).toDouble();
 
-    final double distance =
-        (meta.distance >= 20 ? 20.0 : meta.distance.toDouble());
+    final double distance = (meta.distance >= 20
+        ? 20.0
+        : meta.distance.toDouble());
     final double air = meta.airTemp;
     final double atm = atmosphericTransmittance(meta.humidity, air, distance);
     final double emissivity = meta.emissivity;
@@ -172,7 +173,8 @@ class TemperatureTable {
           ? double.nan
           : math.pow(base, 0.25).toDouble() - kZeroCelsius;
       final double t =
-          ttot + (distance * 0.85 - 1.125) * (ttot - air) / 100.0 +
+          ttot +
+          (distance * 0.85 - 1.125) * (ttot - air) / 100.0 +
           meta.correction;
       table[i] = m * t + b + settings.userOffset;
     }

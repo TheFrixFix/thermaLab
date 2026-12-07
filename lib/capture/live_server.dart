@@ -106,15 +106,18 @@ class LiveServer {
           final int from =
               int.tryParse(request.uri.queryParameters['from'] ?? '') ?? 0;
           final (String?, List<Map<String, Object?>>) data =
-              csvRowsProvider?.call(from) ?? (null, const <Map<String, Object?>>[]);
+              csvRowsProvider?.call(from) ??
+              (null, const <Map<String, Object?>>[]);
           r.headers
             ..contentType = ContentType.json
             ..set(HttpHeaders.cacheControlHeader, 'no-store');
-          r.write(jsonEncode(<String, Object?>{
-            'log': data.$1,
-            'from': from,
-            'rows': data.$2,
-          }));
+          r.write(
+            jsonEncode(<String, Object?>{
+              'log': data.$1,
+              'from': from,
+              'rows': data.$2,
+            }),
+          );
           await r.close();
         case '/csv':
           final (String, String)? csv = await csvProvider?.call();
@@ -124,10 +127,7 @@ class LiveServer {
           } else {
             r.headers
               ..contentType = ContentType('text', 'csv', charset: 'utf-8')
-              ..set(
-                'Content-Disposition',
-                'attachment; filename="${csv.$1}"',
-              );
+              ..set('Content-Disposition', 'attachment; filename="${csv.$1}"');
             r.write(csv.$2);
           }
           await r.close();
@@ -162,7 +162,9 @@ class LiveServer {
       return;
     }
     final String? message = await onCommand?.call(decoded);
-    if (message != null) client.sendText(<String, Object>{'c': 'toast', 'msg': message});
+    if (message != null) {
+      client.sendText(<String, Object>{'c': 'toast', 'msg': message});
+    }
   }
 }
 

@@ -31,10 +31,7 @@ void main() {
       expect(lo, closeTo(19.4, 1e-9));
       expect(hi, closeTo(29.4, 1e-9));
       // Wider than the span: unchanged.
-      expect(DisplayAgc().update(10, 40, dt, still, minSpan: 10), (
-        10.0,
-        40.0,
-      ));
+      expect(DisplayAgc().update(10, 40, dt, still, minSpan: 10), (10.0, 40.0));
     });
 
     test('grows faster than it shrinks', () {

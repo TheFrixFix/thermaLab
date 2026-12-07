@@ -82,10 +82,10 @@ class OverlayEngine {
     try {
       // Always search around the calibrated position, so tracking cannot
       // wander off over time.
-      final OverlayAlignment? tracked = await compute(
-        _trackInIsolate,
-        (input, base),
-      );
+      final OverlayAlignment? tracked = await compute(_trackInIsolate, (
+        input,
+        base,
+      ));
       // Only follow confident matches; in featureless scenes stay put.
       if (tracked != null && tracked.score > 0.3) {
         camera.applyTracked(tracked);
