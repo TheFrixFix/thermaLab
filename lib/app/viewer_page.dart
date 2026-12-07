@@ -656,12 +656,13 @@ class _ViewerPageState extends State<ViewerPage> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           // Sideways the recording time turns like the icons, with the
-          // microphone under it; the strip grows to make room for it.
+          // microphone under it. The strip makes room for it as soon as
+          // video is chosen, so the picture does not move on record.
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             child: SizedBox(
-              height: recording && sideways ? 72 : 32,
+              height: sideways && (_videoMode || recording) ? 72 : 32,
               child: Stack(
                 alignment: Alignment.center,
                 children: <Widget>[
