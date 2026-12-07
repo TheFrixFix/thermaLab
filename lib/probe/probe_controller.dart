@@ -8,6 +8,7 @@ import 'package:flutter_ffi_uvc/flutter_ffi_uvc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../render/palette.dart';
+import '../render/sharpen.dart';
 import '../render/scene_layout.dart';
 import '../t2s/camera_catalog.dart';
 import '../t2s/flat_field.dart';
@@ -330,6 +331,7 @@ class ProbeController extends ChangeNotifier {
   ScaleUnit get scaleUnit => _view.scaleUnit;
   bool get flatFieldEnabled => _view.flatFieldEnabled;
   bool get mirror => _view.mirror;
+  Sharpening get sharpening => _view.sharpening;
 
   Future<void> loadPreferences() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -536,19 +538,22 @@ class ProbeController extends ChangeNotifier {
   ) {
     if (_rendering) return;
     final Uint32List colors = palette.rgba;
-    final Uint32List pixels = Uint32List(w * h);
+    // Brightness level 0..255 per pixel (NaN without a temperature), then
+    // optionally sharpened, then coloured. Sharpening changes only the
+    // picture: temperatures, scale and readouts never see it.
+    Float32List levels = Float32List(w * h);
     if (byTemperature) {
       final double span = math.max(hi - lo, 0.5);
-      // Colour per count, then per pixel.
-      final Uint32List lut = Uint32List(kTableSize);
+      // Level per count, then per pixel.
+      final Float32List lut = Float32List(kTableSize);
       for (int c = 0; c < kTableSize; c++) {
         final double temp = t.values[c];
         lut[c] = temp.isNaN
-            ? 0xFF000000
-            : colors[(((temp - lo) / span) * 255).round().clamp(0, 255)];
+            ? double.nan
+            : (((temp - lo) / span) * 255).clamp(0, 255).toDouble();
       }
       for (int i = 0; i < w * h; i++) {
-        pixels[i] = lut[counts[i].clamp(0, kTableSize - 1)];
+        levels[i] = lut[counts[i].clamp(0, kTableSize - 1)];
       }
     } else {
       // Plain counts, auto-ranged over this frame.
@@ -560,9 +565,16 @@ class ProbeController extends ChangeNotifier {
       }
       final double span = math.max(1, hi - lo).toDouble();
       for (int i = 0; i < w * h; i++) {
-        pixels[i] =
-            colors[(((counts[i] - lo) / span) * 255).round().clamp(0, 255)];
+        levels[i] = (((counts[i] - lo) / span) * 255).clamp(0, 255).toDouble();
       }
+    }
+    if (sharpening != Sharpening.off) {
+      levels = sharpenLevels(levels, w, h, sharpening.amount);
+    }
+    final Uint32List pixels = Uint32List(w * h);
+    for (int i = 0; i < w * h; i++) {
+      final double v = levels[i];
+      pixels[i] = v.isNaN ? 0xFF000000 : colors[v.round()];
     }
     _rendering = true;
     ui.decodeImageFromPixels(

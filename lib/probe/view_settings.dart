@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../render/geometry.dart' as geometry;
 import '../render/palette.dart';
 import '../render/scene_layout.dart';
+import '../render/sharpen.dart';
 import '../t2s/temperature_unit.dart';
 import 'display_agc.dart';
 import 'frame_processor.dart';
@@ -85,6 +86,11 @@ class ViewSettings {
   /// Flip the thermal image horizontally (after rotation).
   bool mirror = false;
 
+  /// Edge sharpening of the picture, like the camera's own crisp look.
+  /// Off by default: its light and dark halos are not temperatures, and it
+  /// boosts sensor noise.
+  Sharpening sharpening = Sharpening.off;
+
   ScaleOptions get scale => (
     fixedScale: fixedScale,
     fixedMin: fixedMin,
@@ -132,6 +138,11 @@ class ViewSettings {
       ScaleUnit.side,
     );
     mirror = prefs.getBool('mirror') ?? false;
+    sharpening = enumByName(
+      Sharpening.values,
+      prefs.getString('sharpening'),
+      Sharpening.off,
+    );
     viewTurns = prefs.getInt('viewTurns') ?? 0;
     flatFieldEnabled = prefs.getBool('flatFieldEnabled') ?? true;
     final String? paletteName = prefs.getString('palette');
@@ -162,6 +173,8 @@ class ViewSettings {
     'scaleUnit': scaleUnit.name,
     'autoShutter': autoShutter,
     'mirror': mirror,
+    'sharpening': sharpening.name,
+    'sharpenAmount': sharpening.amount,
     'flatField': flatFieldEnabled,
     'flatFieldCalibrated': flatFieldCalibrated,
   };
@@ -258,6 +271,9 @@ class ViewSettings {
         if (value is! bool) return;
         mirror = value;
         await prefs.setBool('mirror', value);
+      case 'sharpening':
+        sharpening = enumByName(Sharpening.values, value, sharpening);
+        await prefs.setString('sharpening', sharpening.name);
       default:
         return;
     }

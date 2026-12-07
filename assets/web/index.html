@@ -180,6 +180,8 @@
       </nav>
       <section data-pane="look">
         <div class="row"><label for="sPalette">Palette</label><select id="sPalette"></select></div>
+        <div class="row"><label for="sSharpen">Sharpen edges</label>
+          <select id="sSharpen"><option value="off">Off</option><option value="light">Light</option><option value="medium">Medium</option><option value="strong">Strong</option></select></div>
         <div class="row"><label>Image elements</label>
           <label><input type="checkbox" id="lClock"> Clock</label>
           <label><input type="checkbox" id="lScale"> Scale</label>
@@ -394,13 +396,43 @@ function colorize() {
   const h = frame.h;
   if (off.width !== h.w || off.height !== h.h) { off.width = h.w; off.height = h.h; }
   const img = offCtx.createImageData(h.w, h.h);
-  const d = img.data, t = frame.temps, lo = h.lo, span = Math.max(h.hi - h.lo, 0.01);
-  for (let i = 0, j = 0; i < t.length; i++, j += 4) {
-    let k = Math.round(((t[i] / 10 - lo) / span) * 255);
-    k = k < 0 ? 0 : k > 255 ? 255 : k;
+  const t = frame.temps, lo = h.lo, span = Math.max(h.hi - h.lo, 0.01);
+  let lv = new Float32Array(t.length);
+  for (let i = 0; i < t.length; i++) {
+    const k = ((t[i] / 10 - lo) / span) * 255;
+    lv[i] = k < 0 ? 0 : k > 255 ? 255 : k;
+  }
+  const amount = (h.settings && h.settings.sharpenAmount) || 0;
+  if (amount > 0) lv = sharpenLevels(lv, h.w, h.h, amount);
+  const d = img.data;
+  for (let i = 0, j = 0; i < lv.length; i++, j += 4) {
+    const k = Math.round(lv[i]);
     d[j] = lut[k * 3]; d[j + 1] = lut[k * 3 + 1]; d[j + 2] = lut[k * 3 + 2]; d[j + 3] = 255;
   }
   offCtx.putImageData(img, 0, 0);
+}
+
+// Unsharp mask on brightness levels 0..255: the levels plus `amount` times their
+// difference from a twice 3x3-blurred copy, border repeated. Picture only.
+// Mirrors sharpen.dart (the grid has no missing values, so no NaN handling).
+function sharpenLevels(a, w, h, amount) {
+  const blur = (s) => {
+    const r = new Float32Array(s.length), o = new Float32Array(s.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w;
+      r[i + x] = s[i + Math.max(x - 1, 0)] + s[i + x] + s[i + Math.min(x + 1, w - 1)];
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      o[y * w + x] = (r[Math.max(y - 1, 0) * w + x] + r[y * w + x] + r[Math.min(y + 1, h - 1) * w + x]) / 9;
+    }
+    return o;
+  };
+  const b = blur(blur(a)), out = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i] + amount * (a[i] - b[i]);
+    out[i] = v < 0 ? 0 : v > 255 ? 255 : v;
+  }
+  return out;
 }
 
 // Draws image and annotations into ctx, fitted into cw x ch.
@@ -772,6 +804,7 @@ function syncControls(h) {
   $('rScaleUnit').hidden = s.scaleStyle !== 'simple';
   setIfIdle($('sAuto'), 'checked', s.autoShutter);
   setIfIdle($('sMirror'), 'checked', !!s.mirror);
+  setIfIdle($('sSharpen'), 'value', s.sharpening || 'off');
   const csv = h.csv || {};
   setIfIdle($('sCsv'), 'checked', !!csv.enabled);
   if (csv.interval !== undefined) setIfIdle($('sCsvInterval'), 'value', String(csv.interval));
@@ -843,6 +876,7 @@ $('sScaleStyle').onchange = (e) => set('scaleStyle', e.target.value);
 $('sScaleUnit').onchange = (e) => set('scaleUnit', e.target.value);
 $('sAuto').onchange = (e) => set('autoShutter', e.target.checked);
 $('sMirror').onchange = (e) => set('mirror', e.target.checked);
+$('sSharpen').onchange = (e) => set('sharpening', e.target.value);
 $('sFlat').onchange = (e) => set('flatField', e.target.checked);
 $('sCsv').onchange = (e) => set('csvEnabled', e.target.checked);
 $('sCsvInterval').onchange = (e) => set('csvInterval', parseFloat(e.target.value));

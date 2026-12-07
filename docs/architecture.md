@@ -89,6 +89,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
 | `scene_layout.dart` | Which elements show and where the movable ones sit; `ScaleStyle` and `ScaleUnit` for the look of the scale (detailed, or simple with its unit placed by choice) |
 | `geometry.dart` | Rotation and mirroring of sensor coordinates, and the picture's turns in the reading orientation |
 | `palette.dart` | Colour maps |
+| `sharpen.dart` | `Sharpening`, the user's choice of edge sharpening (off, light, medium, strong), and the unsharp mask that applies it on the brightness levels between the scale's ends and the colours, so it changes only what is drawn, never temperatures, the scale or readouts. The browser viewer has a copy, since it colours the temperature grid itself. Pure Dart, unit tested |
 | `lib/app/` | |
 | `viewer_page.dart` | Main screen: picture, gestures, toolbar and release button; owns the open state of the settings sheet and arrange mode, in which everything but the picture is hidden so clock and scale are moved on the full-size picture |
 | `settings_sheet.dart` | `SettingsSheet`: all settings in one tabbed sheet that floats over the lower part of the picture and stops above the toolbar, so opening it moves nothing and the release button stays usable. It follows the finger when its header is dragged. It listens to a controller notification that skips camera frames (corrections that arrive with frames notify it only when they change), and the viewer builds it outside its per-frame builder, so it is not rebuilt for every frame; while closed it builds no content. `Peekable` makes the sheet transparent while one of its sliders is dragged. `ArrangeBar`: the bottom bar of arrange mode |
@@ -120,6 +121,7 @@ tested: they need neither Flutter nor USB. The rest needs the camera, since
   the connect steps is in `probe_controller.dart`.
 - New marker or overlay element: `SceneData` and `ScenePainter`, layout in
   `scene_layout.dart`.
+- How temperatures become the picture's colours (scale, palette, sharpening): `ProbeController` builds the phone's picture and `assets/web/index.html` colours the stream's grid itself; change both together.
 - Look of markers, scale or clock: the browser viewer draws them itself
   from the frame header, so change `scene_painter.dart` and its copy in
   `assets/web/index.html` together.

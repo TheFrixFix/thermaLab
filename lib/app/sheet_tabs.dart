@@ -13,6 +13,7 @@ import '../probe/probe_page.dart';
 import '../probe/view_settings.dart' show ViewSettings;
 import '../render/palette.dart';
 import '../render/scene_layout.dart';
+import '../render/sharpen.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
 import 'measurement_sliders.dart';
 import 'overlay_calibration_page.dart';
@@ -93,6 +94,20 @@ class SheetTabContent extends StatelessWidget {
     return <Widget>[
       const _Sub('Palette'),
       _PaletteCards(c),
+      const _Sub('Sharpen edges'),
+      _Pad(
+        _Seg<Sharpening>(
+          values: <(Sharpening, String)>[
+            for (final Sharpening v in Sharpening.values) (v, v.label),
+          ],
+          selected: c.sharpening,
+          onSelect: (Sharpening v) => c.applySetting('sharpening', v.name),
+        ),
+      ),
+      const _Note(
+        'Crisper outlines. Adds light and dark edges that are not '
+        'temperatures, and more visible noise',
+      ),
       const _Sub('Image elements'),
       _Pad(
         Wrap(
