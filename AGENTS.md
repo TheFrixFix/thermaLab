@@ -14,7 +14,7 @@ While working: `flutter analyze` and `flutter test` (fast). Run dart format lib 
 
 ## Branches and merging
 
-Pull requests are squash-merged: each becomes one commit on main, titled with the PR title, so write the title as a summary of the whole change. Start every change on a new branch from an up-to-date main and never reuse a merged branch; GitHub deletes it after the merge. Name it type/short-kebab-name, with type one of feat, fix, chore, refactor, docs, proto (throwaway prototype) or research. A PR stacked on another needs a rebase onto main once the lower one is merged (git rebase --onto origin/main OLD_BASE).
+Pull requests are squash-merged: each becomes one commit on main, with the PR title as its title and the PR description as its body. Write both as a summary of the whole change, and keep anything in the description that shouldn't end up in main's history out of it. Start every change on a new branch from an up-to-date main and never reuse a merged branch; GitHub deletes it after the merge. Name it type/short-kebab-name, with type one of feat, fix, chore, refactor, docs, proto (throwaway prototype) or research. A PR stacked on another needs a rebase onto main once the lower one is merged (git rebase --onto origin/main OLD_BASE).
 
 ## Versioning
 
