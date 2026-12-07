@@ -3,14 +3,17 @@ package io.github.thezenox.thermalab
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.OrientationEventListener
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var encoder: VideoEncoder? = null
     private var micResult: MethodChannel.Result? = null
+    private var tilt: OrientationEventListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +63,25 @@ class MainActivity : FlutterActivity() {
                     result.error("video", e.message, null)
                 }
             }
+        // Tilt of the phone for the automatic display orientation. The app is
+        // locked to portrait, so the sensor is read directly; it runs only
+        // while Dart listens.
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "t2s_thermal/orientation")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    tilt?.disable()
+                    tilt = object : OrientationEventListener(this@MainActivity) {
+                        override fun onOrientationChanged(degrees: Int) {
+                            events.success(degrees)
+                        }
+                    }.also { if (it.canDetectOrientation()) it.enable() }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    tilt?.disable()
+                    tilt = null
+                }
+            })
     }
 
     private fun hasMic() =
@@ -78,6 +100,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        tilt?.disable()
+        tilt = null
         encoder?.finish()
         encoder = null
         super.onDestroy()

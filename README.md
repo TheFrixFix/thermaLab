@@ -34,7 +34,7 @@ control to any browser in your Wi-Fi.
 - **Remote control** from the browser: set and move points, trigger the
   shutter, take photos, record video and CSV, change display settings.
   Files are always saved on the phone.
-- **All settings in one sheet with live preview**: it floats over the lower part of the picture, which keeps its place and size, so every change shows at once. Show or hide clock, scale and each marker, move clock and scale on the full-size picture, rotate and mirror the image, turn only the clock, scale and labels for landscape use, choose the palette, edge sharpening, the label outline and a detailed or simple scale
+- **All settings in one sheet with live preview**: it floats over the lower part of the picture, which keeps its place and size, so every change shows at once. Show or hide clock, scale and each marker, move clock and scale on the full-size picture, rotate and mirror the image, turn only the clock, scale and labels for landscape use, by hand or automatically as the phone turns, choose the palette, edge sharpening, the label outline and a detailed or simple scale
 - Fixed or automatic scale with a minimum auto range (5 °C by default). The automatic scale glides like a camera's gain control: it widens quickly, narrows a little more slowly and keeps the hottest and coldest reading on the bar. A plain scene narrower than the minimum auto range is drawn in the lower part of the scale, so anything warmer shows up bright at once. Under *Settings › Scale*, *Auto adjustment speed* makes it calmer or faster
 - **Noise filter** for the picture: smooths the grain on plain surfaces (about three quarters of it at the default level) without softening edges or small hot spots. Only the colours are smoothed; every temperature shown, logged or exported stays unfiltered. Off, light or normal (default) under *Settings › Look*
 - **Temperatures in °C, °F or K** everywhere: image, scale, photos,
@@ -117,7 +117,7 @@ The temperature unit also applies to the browser view, the CSV log and the known
 **Orientation** has two separate settings:
 
 - **Image** turns the camera picture in 90° steps to match how the camera is attached, and mirrors it.
-- **Display** turns only the clock, scale, marker labels and the button icons, for holding the phone sideways, like a phone camera app. The picture stays where it is. Photos, videos and the browser get the picture the way the clock and scale read. Turning it during a video keeps the video's picture as it was and turns only the clock, scale and labels in it; turning *Image* during a video adds black bars where the picture no longer fills the frame.
+- **Display** turns only the clock, scale, marker labels and the button icons, for holding the phone sideways, like a phone camera app. The picture stays where it is. With *Auto* on they turn by themselves to stay upright however the phone is held (not while it lies flat); picking an angle switches *Auto* off. Photos, videos and the browser get the picture the way the clock and scale read. Turning it during a video keeps the video's picture as it was and turns only the clock, scale and labels in it; turning *Image* during a video adds black bars where the picture no longer fills the frame.
 
 ### Measurement points
 

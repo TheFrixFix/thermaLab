@@ -212,11 +212,24 @@ class SheetTabContent extends StatelessWidget {
                   title: 'Display',
                   note:
                       'Turns clock, scale, labels and buttons, '
-                      'not the picture',
+                      'not the picture. Auto follows how the phone is held',
                   children: <Widget>[
                     _Turns(
                       value: c.viewTurns,
                       onSelect: (int v) => c.applySetting('viewTurns', v),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text('Auto', style: TextStyle(fontSize: 13)),
+                        ),
+                        Switch(
+                          value: c.autoViewTurns,
+                          onChanged: (bool v) =>
+                              c.applySetting('autoViewTurns', v),
+                        ),
+                      ],
                     ),
                   ],
                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app/auto_orientation.dart';
 import 'app/viewer_page.dart';
 import 'capture/capture_service.dart';
 import 'capture/csv_logger.dart';
@@ -30,15 +31,18 @@ class _T2sThermalAppState extends State<T2sThermalApp> {
   final VisibleCamera camera = VisibleCamera();
   late final CaptureService capture = CaptureService(controller, csv, camera);
   late final OverlayEngine overlay = OverlayEngine(controller, camera);
+  late final AutoOrientation orientation;
 
   @override
   void initState() {
     super.initState();
     controller.loadPreferences().then((_) => controller.autoConnect());
+    orientation = AutoOrientation(controller);
   }
 
   @override
   void dispose() {
+    orientation.dispose();
     overlay.dispose();
     camera.dispose();
     capture.dispose();
