@@ -6,6 +6,7 @@ import '../t2s/shutter_correction.dart';
 import '../t2s/t2s_frame.dart';
 import '../t2s/temperature_model.dart';
 import 'display_agc.dart';
+import 'noise_filter.dart';
 
 enum DisplaySource { temperature, correctedCounts, rawCounts }
 
@@ -84,6 +85,26 @@ class FrameProcessor {
 
   /// The scale over time.
   final DisplayAgc displayAgc = DisplayAgc();
+
+  /// Smooths the picture, not the measurements.
+  final NoiseFilter _noiseFilter = NoiseFilter();
+
+  /// Threshold and speckle limit of the noise filter in °C and how often
+  /// it runs, as of the latest picture it filtered; null while it is off
+  /// or the frame is shown by counts.
+  double? noiseThreshold;
+  double? noiseSpeckleCap;
+  int? noisePasses;
+
+  /// Whether the latest frame asked for a filtered picture, so the noise
+  /// estimate starts afresh when the filter comes back on.
+  bool _filterActive = false;
+
+  /// Seconds since the noise filter last ran, across undrawn frames.
+  double _filterDt = 0;
+
+  /// Temperatures of the picture, reused from frame to frame.
+  Float32List _picture = Float32List(0);
 
   /// The numbers as printed on screen, see [PrintedNumbers].
   late final PrintedNumbers _printed = PrintedNumbers(clock: _clock);
@@ -167,20 +188,32 @@ class FrameProcessor {
     stats = null;
     _lastTime = null;
     displayAgc.reset();
+    _noiseFilter.reset();
+    noiseThreshold = null;
+    noiseSpeckleCap = null;
+    noisePasses = null;
+    _filterActive = false;
+    _filterDt = 0;
     _printed.clear();
     spotTemps.clear();
     _spotAt.clear();
     printedSpots.clear();
   }
 
-  /// Processes one frame and returns the counts to draw and whether to
-  /// colour them by temperature over [scaleLow]..[scaleHigh] (else by
-  /// counts, auto-ranged).
+  /// Processes one frame and returns what to draw: [picture], the
+  /// temperatures to colour over [scaleLow]..[scaleHigh], noise filtered
+  /// at [noiseFilter] unless that is off; or, when the frame is shown by counts, null
+  /// and the counts in shown (auto-ranged by the caller). The picture is a
+  /// buffer the next call overwrites, so colour it before then.
+  ///
+  /// With [draw] false the caller will not draw this frame: everything
+  /// else is computed, but no picture is built or filtered and picture is
+  /// null.
   ///
   /// [agc] decides how the scale follows the scene and how often the
   /// printed numbers change; [spots] are extra readouts (measurement
   /// points by id), see [spotTemps] and [printedSpots].
-  ({Uint16List shown, bool byTemperature}) process(
+  ({Uint16List shown, Float32List? picture}) process(
     T2sFrame f, {
     required ModelSettings settings,
     required ShutterCorrection? correction,
@@ -192,6 +225,8 @@ class FrameProcessor {
     required ScaleOptions scale,
     AgcParams agc = const AgcParams(),
     Map<int, (int, int)> spots = const <int, (int, int)>{},
+    NoiseFiltering noiseFilter = NoiseFiltering.off,
+    bool draw = true,
   }) {
     final double now = _clock();
     final double dt = _lastTime == null
@@ -323,7 +358,34 @@ class FrameProcessor {
     final Uint16List shown = displaySource == DisplaySource.rawCounts
         ? f.counts
         : counts;
-    return (shown: shown, byTemperature: showTemp);
+    final bool filter = noiseFilter != NoiseFiltering.off && showTemp;
+    if (filter && !_filterActive) _noiseFilter.reset();
+    _filterActive = filter;
+    _filterDt += dt;
+    if (!filter) {
+      noiseThreshold = null;
+      noiseSpeckleCap = null;
+      noisePasses = null;
+    }
+    if (!showTemp || !draw) return (shown: shown, picture: null);
+    if (_picture.length != n) _picture = Float32List(n);
+    final Float32List values = t.values;
+    for (int i = 0; i < n; i++) {
+      _picture[i] = values[counts[i].clamp(0, kTableSize - 1)];
+    }
+    if (!filter) return (shown: shown, picture: _picture);
+    final Float32List picture = _noiseFilter.apply(
+      _picture,
+      f.width,
+      f.height,
+      _filterDt,
+      level: noiseFilter,
+    );
+    _filterDt = 0;
+    noiseThreshold = _noiseFilter.threshold;
+    noiseSpeckleCap = _noiseFilter.speckleCap;
+    noisePasses = noiseFilter.passes;
+    return (shown: shown, picture: picture);
   }
 
   /// Feeds this frame's readouts and scale ends to [_printed]. A fixed

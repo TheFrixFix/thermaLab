@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:t2s_thermal/probe/display_agc.dart';
 import 'package:t2s_thermal/probe/frame_processor.dart';
+import 'package:t2s_thermal/probe/noise_filter.dart';
 import 'package:t2s_thermal/t2s/flat_field.dart';
 import 'package:t2s_thermal/t2s/shutter_correction.dart';
 import 'package:t2s_thermal/t2s/t2s_frame.dart';
@@ -32,7 +33,7 @@ const ScaleOptions autoScale = (
   minSpan: 10,
 );
 
-({Uint16List shown, bool byTemperature}) run(
+({Uint16List shown, Float32List? picture}) run(
   FrameProcessor p,
   T2sFrame f, {
   ModelSettings settings = v1,
@@ -44,6 +45,8 @@ const ScaleOptions autoScale = (
   DisplaySource displaySource = DisplaySource.temperature,
   ScaleOptions scale = autoScale,
   AgcParams agc = const AgcParams(),
+  NoiseFiltering noiseFilter = NoiseFiltering.off,
+  bool draw = true,
 }) => p.process(
   f,
   settings: settings,
@@ -55,6 +58,8 @@ const ScaleOptions autoScale = (
   displaySource: displaySource,
   scale: scale,
   agc: agc,
+  noiseFilter: noiseFilter,
+  draw: draw,
 );
 
 void main() {
@@ -125,10 +130,10 @@ void main() {
   group('scale', () {
     test('robust range widened to the minimum span', () {
       final FrameProcessor p = FrameProcessor();
-      final ({Uint16List shown, bool byTemperature}) r = run(p, ramp());
+      final ({Uint16List shown, Float32List? picture}) r = run(p, ramp());
       // 3x3 extremes 20.25..26.05 °C plus 0.3 °C headroom: span 6.4,
       // widened to 10 with 10 % of the spare 3.6 °C below.
-      expect(r.byTemperature, isTrue);
+      expect(r.picture, isNotNull);
       expect(p.scaleLow, closeTo(19.59, 1e-4));
       expect(p.scaleHigh, closeTo(29.59, 1e-4));
       expect(p.stats!.scaleLow, p.scaleLow);
@@ -165,12 +170,12 @@ void main() {
     test('count display reports the scale in counts', () {
       final FrameProcessor p = FrameProcessor();
       final T2sFrame f = ramp();
-      final ({Uint16List shown, bool byTemperature}) r = run(
+      final ({Uint16List shown, Float32List? picture}) r = run(
         p,
         f,
         displaySource: DisplaySource.correctedCounts,
       );
-      expect(r.byTemperature, isFalse);
+      expect(r.picture, isNull);
       expect(p.stats!.scaleLow, 1201.0);
       expect(p.stats!.scaleHigh, 1327.0);
       // The °C scale is still computed.
@@ -183,7 +188,7 @@ void main() {
       ])!;
       final T2sFrame f = ramp();
       final FrameProcessor p = FrameProcessor();
-      final ({Uint16List shown, bool byTemperature}) corrected = run(
+      final ({Uint16List shown, Float32List? picture}) corrected = run(
         p,
         f,
         flatField: ff,
@@ -191,7 +196,7 @@ void main() {
       expect(corrected.shown, same(p.processedCounts));
       expect(p.processedCounts, isNot(equals(f.counts)));
       expect(p.preFlatCounts, same(f.counts));
-      final ({Uint16List shown, bool byTemperature}) raw = run(
+      final ({Uint16List shown, Float32List? picture}) raw = run(
         p,
         f,
         flatField: ff,
@@ -341,6 +346,91 @@ void main() {
       expect(grid.length, 128);
       expect(grid[0], 1000); // 20.00 °C in 1/50 °C
       expect(grid[127], 1318); // 26.35 °C
+    });
+  });
+
+  group('noise filter', () {
+    T2sFrame speckled() => tinyFrame(
+      16,
+      8,
+      (int x, int y) => 1200 + (x % 4 == 1 && y % 3 == 1 ? 2 : 0),
+    );
+
+    test('smooths the picture only', () {
+      final FrameProcessor plain = FrameProcessor();
+      final FrameProcessor filtered = FrameProcessor();
+      final Float32List before = run(plain, speckled()).picture!;
+      final Float32List after = run(
+        filtered,
+        speckled(),
+        noiseFilter: NoiseFiltering.light,
+      ).picture!;
+      expect(filtered.noiseThreshold, isNotNull);
+      expect(plain.noiseThreshold, isNull);
+      // An isolated speckle at (5, 4) is gone from the picture.
+      expect(before[4 * 16 + 5], closeTo(20.1, 1e-4));
+      expect(after[4 * 16 + 5], closeTo(20, 1e-4));
+      // Measurements and the scale are the same with and without it.
+      expect(filtered.stats!.maxTemp, plain.stats!.maxTemp);
+      expect(filtered.stats!.centerTemp, plain.stats!.centerTemp);
+      expect(filtered.scaleLow, plain.scaleLow);
+      expect(filtered.temperatureGrid(), plain.temperatureGrid());
+    });
+
+    test('off for count displays', () {
+      final FrameProcessor p = FrameProcessor();
+      final r = run(
+        p,
+        speckled(),
+        noiseFilter: NoiseFiltering.light,
+        displaySource: DisplaySource.correctedCounts,
+      );
+      expect(r.picture, isNull);
+      expect(p.noiseThreshold, isNull);
+      expect(p.noiseSpeckleCap, isNull);
+    });
+
+    test('undrawn frames build no picture but keep the threshold', () {
+      final FrameProcessor p = FrameProcessor();
+      run(p, speckled(), noiseFilter: NoiseFiltering.light);
+      final double thr = p.noiseThreshold!;
+      expect(p.noiseSpeckleCap, closeTo(thr * 8 / 3, 1e-9));
+      final r = run(
+        p,
+        speckled(),
+        noiseFilter: NoiseFiltering.light,
+        draw: false,
+      );
+      expect(r.picture, isNull);
+      expect(p.stats, isNotNull);
+      expect(p.noiseThreshold, thr);
+    });
+
+    test('reports how often the filter ran, for the browser', () {
+      final FrameProcessor p = FrameProcessor();
+      run(p, speckled(), noiseFilter: NoiseFiltering.normal);
+      expect(p.noisePasses, 2);
+      run(p, speckled(), noiseFilter: NoiseFiltering.light);
+      expect(p.noisePasses, 1);
+      run(p, speckled());
+      expect(p.noisePasses, isNull);
+    });
+
+    test('noise estimate starts afresh after the filter was off', () {
+      T2sFrame grainy() =>
+          tinyFrame(16, 8, (int x, int y) => 1200 + (x * 5 + y * 3) % 7);
+      final FrameProcessor p = FrameProcessor();
+      run(
+        p,
+        tinyFrame(16, 8, (int x, int y) => 1200),
+        noiseFilter: NoiseFiltering.light,
+      );
+      expect(p.noiseThreshold, NoiseFilter.minThreshold);
+      run(p, grainy());
+      expect(p.noiseThreshold, isNull);
+      // Without the restart the quiet floor would rise only over seconds.
+      run(p, grainy(), noiseFilter: NoiseFiltering.light);
+      expect(p.noiseThreshold, NoiseFilter.maxThreshold);
     });
   });
 

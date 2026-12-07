@@ -349,6 +349,12 @@ class CaptureService extends ChangeNotifier {
       'hi': controller.scaleHigh,
       'barLo': scene.scaleLow,
       'barHi': scene.scaleHigh,
+      // The grid is unfiltered so the viewer's readouts are; the viewer
+      // filters its picture with this threshold, speckle limit and number
+      // of passes, null while off.
+      'noise': controller.noiseThreshold,
+      'noiseCap': controller.noiseSpeckleCap,
+      'noisePasses': controller.noisePasses,
       'time': formatTimestamp(scene.timestamp),
       'markers': <Map<String, Object?>>[
         for (final SceneMarker m in scene.markers)
