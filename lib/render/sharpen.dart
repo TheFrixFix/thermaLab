@@ -2,13 +2,13 @@ import 'dart:typed_data';
 
 /// How strongly the picture's edges are sharpened, chosen by the user.
 /// [amount] is how many times the picture's difference from a blurred copy
-/// is added to it. [medium] came closest to the camera's own detail
+/// is added to it. [strong] came closest to the camera's own detail
 /// enhancement in the display research.
 enum Sharpening {
   off(0, 'Off'),
-  light(0.75, 'Light'),
-  medium(1.5, 'Medium'),
-  strong(2.5, 'Strong');
+  light(0.4, 'Light'),
+  medium(0.75, 'Medium'),
+  strong(1.5, 'Strong');
 
   const Sharpening(this.amount, this.label);
 
