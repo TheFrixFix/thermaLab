@@ -207,6 +207,38 @@ void main() {
       expect(p.printedScaleLow, closeTo(19.95, 1e-4));
       expect(p.printedScaleHigh, closeTo(26.35, 1e-4));
     });
+
+    test('an inverted fixed scale runs on auto and prints at its rate', () {
+      // Fixed min above max: the scale falls back to auto, so its printed
+      // ends must hold between updates like any auto scale instead of
+      // following every frame.
+      double now = 0;
+      final FrameProcessor p = FrameProcessor(clock: () => now);
+      void frame(int shift) {
+        now += dt;
+        p.process(
+          tinyFrame(16, 8, (int x, int y) => 1200 + y * 16 + x + shift),
+          settings: v1,
+          correction: null,
+          anchorToModel: true,
+          flatField: null,
+          flatFieldEnabled: false,
+          point: null,
+          displaySource: DisplaySource.temperature,
+          scale: (fixedScale: true, fixedMin: 40, fixedMax: 30, minSpan: 0),
+          agc: const AgcParams(deadband: 0, scaleRate: 1),
+        );
+      }
+
+      frame(0);
+      final (double, double) first = (p.printedScaleLow, p.printedScaleHigh);
+      expect(first.$1, closeTo(19.95, 1e-4));
+      for (int i = 1; i <= 3; i++) {
+        frame(i);
+      }
+      expect(p.scaleLow, greaterThan(first.$1));
+      expect((p.printedScaleLow, p.printedScaleHigh), first);
+    });
   });
 
   group('PrintedNumbers', () {
