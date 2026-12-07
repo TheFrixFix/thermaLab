@@ -94,6 +94,15 @@ class SheetTabContent extends StatelessWidget {
     return <Widget>[
       const _Sub('Palette'),
       _PaletteCards(c),
+      SwitchListTile(
+        title: const Text('Noise filter'),
+        subtitle: const Text(
+          'Smooths the grain of the picture. Measured temperatures '
+          'stay unfiltered.',
+        ),
+        value: c.noiseFilter,
+        onChanged: (bool v) => c.applySetting('noiseFilter', v),
+      ),
       const _Sub('Sharpen edges'),
       _Pad(
         _Seg<Sharpening>(

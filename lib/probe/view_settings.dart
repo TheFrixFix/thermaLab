@@ -10,6 +10,7 @@ import '../render/sharpen.dart';
 import '../t2s/temperature_unit.dart';
 import 'display_agc.dart';
 import 'frame_processor.dart';
+import 'noise_filter.dart' show NoiseFilter;
 
 /// Display settings (how the picture and its overlays look) and their
 /// preferences. Shared by the settings sheet and the web remote through
@@ -86,6 +87,10 @@ class ViewSettings {
   /// Flip the thermal image horizontally (after rotation).
   bool mirror = false;
 
+  /// Smooth the picture's grain with [NoiseFilter]; measurements stay
+  /// unfiltered.
+  bool noiseFilter = true;
+
   /// Edge sharpening of the picture, like the camera's own crisp look.
   /// Medium by default: its noise threshold and overshoot limit keep it
   /// close to the measured picture.
@@ -138,6 +143,7 @@ class ViewSettings {
       ScaleUnit.side,
     );
     mirror = prefs.getBool('mirror') ?? false;
+    noiseFilter = prefs.getBool('noiseFilter') ?? true;
     sharpening = enumByName(
       Sharpening.values,
       prefs.getString('sharpening'),
@@ -173,6 +179,7 @@ class ViewSettings {
     'scaleUnit': scaleUnit.name,
     'autoShutter': autoShutter,
     'mirror': mirror,
+    'noiseFilter': noiseFilter,
     'sharpening': sharpening.name,
     'sharpenAmount': sharpening.amount,
     'sharpenNoiseFloor': sharpenNoiseFloor,
@@ -272,6 +279,10 @@ class ViewSettings {
         if (value is! bool) return;
         mirror = value;
         await prefs.setBool('mirror', value);
+      case 'noiseFilter':
+        if (value is! bool) return;
+        noiseFilter = value;
+        await prefs.setBool('noiseFilter', value);
       case 'sharpening':
         sharpening = enumByName(Sharpening.values, value, sharpening);
         await prefs.setString('sharpening', sharpening.name);

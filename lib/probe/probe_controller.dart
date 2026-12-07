@@ -123,7 +123,6 @@ class ProbeController extends ChangeNotifier {
   /// Reused for every picture: brightness levels and the sharpening
   /// filter's buffers.
   Float32List _levels = Float32List(0);
-  final Float32List _levelTable = Float32List(kTableSize);
   final Sharpener _sharpener = Sharpener();
 
   /// Tap point for the spot reading and the one-point calibration.
@@ -312,6 +311,10 @@ class ProbeController extends ChangeNotifier {
   /// viewer, which colours the image itself.
   Int16List? temperatureGrid() => _processor.temperatureGrid();
 
+  /// Threshold of the picture's noise filter in the latest frame in °C,
+  /// null while it is off; the web viewer filters its picture with it.
+  double? get noiseThreshold => _processor.noiseThreshold;
+
   void setPoint((int, int)? p) {
     point = p;
     notifyListeners();
@@ -337,6 +340,7 @@ class ProbeController extends ChangeNotifier {
   ScaleUnit get scaleUnit => _view.scaleUnit;
   bool get flatFieldEnabled => _view.flatFieldEnabled;
   bool get mirror => _view.mirror;
+  bool get noiseFilter => _view.noiseFilter;
   Sharpening get sharpening => _view.sharpening;
 
   Future<void> loadPreferences() async {
@@ -476,21 +480,23 @@ class ProbeController extends ChangeNotifier {
   /// Called by the connection for every decoded frame.
   void _process(T2sFrame f) {
     if (!_shutter.handleFrame(f)) return;
-    final ({Uint16List shown, bool byTemperature}) result = _processor.process(
-      f,
-      settings: settings,
-      correction: correction,
-      anchorToModel: anchorToModel,
-      flatField: flatField,
-      flatFieldEnabled: flatFieldEnabled,
-      point: point,
-      displaySource: displaySource,
-      scale: _view.scale,
-      agc: _view.agc,
-      spots: <int, (int, int)>{
-        for (final MeasurePoint p in _points.points) p.id: (p.x, p.y),
-      },
-    );
+    final ({Uint16List shown, Float32List? picture}) result = _processor
+        .process(
+          f,
+          settings: settings,
+          correction: correction,
+          anchorToModel: anchorToModel,
+          flatField: flatField,
+          flatFieldEnabled: flatFieldEnabled,
+          point: point,
+          displaySource: displaySource,
+          scale: _view.scale,
+          agc: _view.agc,
+          spots: <int, (int, int)>{
+            for (final MeasurePoint p in _points.points) p.id: (p.x, p.y),
+          },
+          noiseFilter: _view.noiseFilter,
+        );
 
     if (framesReceived % 75 == 0) {
       final TemperatureTable t = table!;
@@ -524,47 +530,46 @@ class ProbeController extends ChangeNotifier {
 
     _render(
       result.shown,
+      result.picture,
       f.width,
       f.height,
       table!,
-      result.byTemperature,
       scaleLow,
       scaleHigh,
     );
   }
 
+  /// Colours [picture] (°C) over [lo]..[hi], or, without one, [counts]
+  /// auto-ranged; [t] gives the counts display its sharpening threshold.
   void _render(
     Uint16List counts,
+    Float32List? picture,
     int w,
     int h,
     TemperatureTable t,
-    bool byTemperature,
     double lo,
     double hi,
   ) {
     if (_rendering) return;
     final Uint32List colors = palette.rgba;
     // Brightness level 0..255 per pixel (NaN without a temperature), then
-    // optionally sharpened, then coloured. Sharpening changes only the
-    // picture: temperatures, scale and readouts never see it.
+    // optionally sharpened, then coloured. The picture arrives noise
+    // filtered, so sharpening does not bring the grain back. Both change
+    // only the picture: temperatures, scale and readouts never see them.
     if (_levels.length != w * h) _levels = Float32List(w * h);
     final Float32List levels = _levels;
     // Sharpening's noise threshold in levels.
     double threshold = 0;
     double amount = sharpening.amount;
-    if (byTemperature) {
+    if (picture != null) {
       final double span = math.max(hi - lo, 0.5);
       threshold = sharpenNoiseFloor / span * 255;
-      // Level per count, then per pixel.
-      final Float32List lut = _levelTable;
-      for (int c = 0; c < kTableSize; c++) {
-        final double temp = t.values[c];
-        lut[c] = temp.isNaN
-            ? double.nan
-            : (((temp - lo) / span) * 255).clamp(0, 255).toDouble();
-      }
+      final double scale = 255 / span;
       for (int i = 0; i < w * h; i++) {
-        levels[i] = lut[counts[i].clamp(0, kTableSize - 1)];
+        final double temp = picture[i];
+        levels[i] = temp.isNaN
+            ? double.nan
+            : ((temp - lo) * scale).clamp(0, 255).toDouble();
       }
     } else {
       // Plain counts, auto-ranged over this frame.

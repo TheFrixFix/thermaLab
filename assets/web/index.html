@@ -180,6 +180,9 @@
       </nav>
       <section data-pane="look">
         <div class="row"><label for="sPalette">Palette</label><select id="sPalette"></select></div>
+        <div class="row"><label>Picture</label>
+          <label><input type="checkbox" id="sNoise"> Noise filter</label>
+          <span class="note">Smooths the grain. Measured temperatures stay unfiltered.</span></div>
         <div class="row"><label for="sSharpen">Sharpen edges</label>
           <select id="sSharpen"><option value="off">Off</option><option value="light">Light</option><option value="medium">Medium</option><option value="strong">Strong</option></select></div>
         <div class="row"><label>Image elements</label>
@@ -391,16 +394,46 @@ function draw() {
   paintScene(cw, ch, sizeFactor, true);
 }
 
+// The phone's picture noise filter (lib/probe/noise_filter.dart), on the
+// grid in °C with the threshold the phone sends: each pixel becomes the
+// mean of itself and its 3x3 neighbours within thr; with fewer than 3
+// similar pixels it takes the neighbours' median if within cap of it.
+function denoise(t, w, hh, thr) {
+  const cap = thr * 8 / 3, out = new Float32Array(t.length), nb = new Float32Array(8);
+  for (let y = 0; y < hh; y++) {
+    const up = (y > 0 ? y - 1 : 0) * w, row = y * w, down = (y < hh - 1 ? y + 1 : hh - 1) * w;
+    for (let x = 0; x < w; x++) {
+      const l = x > 0 ? x - 1 : 0, r = x < w - 1 ? x + 1 : w - 1, c = t[row + x] / 10;
+      nb[0] = t[up + l]; nb[1] = t[up + x]; nb[2] = t[up + r]; nb[3] = t[row + l];
+      nb[4] = t[row + r]; nb[5] = t[down + l]; nb[6] = t[down + x]; nb[7] = t[down + r];
+      let sum = c, n = 1;
+      for (let k = 0; k < 8; k++) {
+        nb[k] /= 10;
+        const dd = nb[k] - c;
+        if (dd <= thr && dd >= -thr) { sum += nb[k]; n++; }
+      }
+      if (n >= 3) { out[row + x] = sum / n; continue; }
+      nb.sort();
+      const med = (nb[3] + nb[4]) / 2;
+      out[row + x] = Math.abs(c - med) < cap ? med : c;
+    }
+  }
+  return out;
+}
+
 // Colour the temperature grid into the offscreen sensor-size canvas.
 function colorize() {
   const h = frame.h;
   if (off.width !== h.w || off.height !== h.h) { off.width = h.w; off.height = h.h; }
   const img = offCtx.createImageData(h.w, h.h);
-  const t = frame.temps, lo = h.lo, span = Math.max(h.hi - h.lo, 0.01), n = t.length;
+  // Noise filter first (°C), then brightness levels, then sharpening, like
+  // the phone. Tenths of °C, or °C when filtered.
+  const lo = h.lo, span = Math.max(h.hi - h.lo, 0.01);
+  const t = h.noise ? denoise(frame.temps, h.w, h.h, h.noise) : frame.temps, f = h.noise ? 1 : 10, n = t.length;
   if (!levels || levels.length !== n) levels = new Float32Array(n);
   const lv = levels;
   for (let i = 0; i < n; i++) {
-    const k = ((t[i] / 10 - lo) / span) * 255;
+    const k = ((t[i] / f - lo) / span) * 255;
     lv[i] = k < 0 ? 0 : k > 255 ? 255 : k;
   }
   const st = h.settings || {};
@@ -832,6 +865,7 @@ function syncControls(h) {
   $('rScaleUnit').hidden = s.scaleStyle !== 'simple';
   setIfIdle($('sAuto'), 'checked', s.autoShutter);
   setIfIdle($('sMirror'), 'checked', !!s.mirror);
+  setIfIdle($('sNoise'), 'checked', s.noiseFilter !== false);
   setIfIdle($('sSharpen'), 'value', s.sharpening || 'medium');
   const csv = h.csv || {};
   setIfIdle($('sCsv'), 'checked', !!csv.enabled);
@@ -904,6 +938,7 @@ $('sScaleStyle').onchange = (e) => set('scaleStyle', e.target.value);
 $('sScaleUnit').onchange = (e) => set('scaleUnit', e.target.value);
 $('sAuto').onchange = (e) => set('autoShutter', e.target.checked);
 $('sMirror').onchange = (e) => set('mirror', e.target.checked);
+$('sNoise').onchange = (e) => set('noiseFilter', e.target.checked);
 $('sSharpen').onchange = (e) => set('sharpening', e.target.value);
 $('sFlat').onchange = (e) => set('flatField', e.target.checked);
 $('sCsv').onchange = (e) => set('csvEnabled', e.target.checked);

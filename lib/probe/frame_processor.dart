@@ -6,6 +6,7 @@ import '../t2s/shutter_correction.dart';
 import '../t2s/t2s_frame.dart';
 import '../t2s/temperature_model.dart';
 import 'display_agc.dart';
+import 'noise_filter.dart';
 
 enum DisplaySource { temperature, correctedCounts, rawCounts }
 
@@ -84,6 +85,13 @@ class FrameProcessor {
 
   /// The scale over time.
   final DisplayAgc displayAgc = DisplayAgc();
+
+  /// Smooths the picture, not the measurements.
+  final NoiseFilter _noiseFilter = NoiseFilter();
+
+  /// Threshold of the noise filter in the latest frame in °C, null when it
+  /// did not run.
+  double? noiseThreshold;
 
   /// The numbers as printed on screen, see [PrintedNumbers].
   late final PrintedNumbers _printed = PrintedNumbers(clock: _clock);
@@ -167,20 +175,23 @@ class FrameProcessor {
     stats = null;
     _lastTime = null;
     displayAgc.reset();
+    _noiseFilter.reset();
+    noiseThreshold = null;
     _printed.clear();
     spotTemps.clear();
     _spotAt.clear();
     printedSpots.clear();
   }
 
-  /// Processes one frame and returns the counts to draw and whether to
-  /// colour them by temperature over [scaleLow]..[scaleHigh] (else by
-  /// counts, auto-ranged).
+  /// Processes one frame and returns what to draw: [picture], the
+  /// temperatures to colour over [scaleLow]..[scaleHigh], noise filtered
+  /// if [noiseFilter] is on; or, when the frame is shown by counts, null
+  /// and the counts in shown (auto-ranged by the caller).
   ///
   /// [agc] decides how the scale follows the scene and how often the
   /// printed numbers change; [spots] are extra readouts (measurement
   /// points by id), see [spotTemps] and [printedSpots].
-  ({Uint16List shown, bool byTemperature}) process(
+  ({Uint16List shown, Float32List? picture}) process(
     T2sFrame f, {
     required ModelSettings settings,
     required ShutterCorrection? correction,
@@ -192,6 +203,7 @@ class FrameProcessor {
     required ScaleOptions scale,
     AgcParams agc = const AgcParams(),
     Map<int, (int, int)> spots = const <int, (int, int)>{},
+    bool noiseFilter = false,
   }) {
     final double now = _clock();
     final double dt = _lastTime == null
@@ -323,7 +335,17 @@ class FrameProcessor {
     final Uint16List shown = displaySource == DisplaySource.rawCounts
         ? f.counts
         : counts;
-    return (shown: shown, byTemperature: showTemp);
+    noiseThreshold = null;
+    if (!showTemp) return (shown: shown, picture: null);
+    Float32List picture = Float32List(n);
+    for (int i = 0; i < n; i++) {
+      picture[i] = t.lookup(counts[i]);
+    }
+    if (noiseFilter) {
+      picture = _noiseFilter.apply(picture, f.width, f.height, dt);
+      noiseThreshold = _noiseFilter.threshold;
+    }
+    return (shown: shown, picture: picture);
   }
 
   /// Feeds this frame's readouts and scale ends to [_printed]. A fixed

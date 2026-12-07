@@ -6,7 +6,7 @@ Code: `lib/capture/live_server.dart`, `lib/capture/capture_service.dart`.
 - **Phone → browser:** one binary message per frame:
   `[uint32 LE header length][header JSON][pad to even][int16 LE grid]`. The
   grid holds temperatures in 0.1 °C in sensor orientation, row-delta coded so
-  that WebSocket compression shrinks it well. The header carries the scale twice: `lo` and `hi`, which the picture is coloured with on every frame, and `barLo` and `barHi`, the scale's printed ends, which change only a few times per second like the numbers on the phone. Then markers, timestamp, settings, the corrections (`corrections`, empty until the camera reports them, and `family`, since Xtherm cameras keep the distance in whole metres), recording, sound and CSV state, and the palette as a
+  that WebSocket compression shrinks it well. The header carries the scale twice: `lo` and `hi`, which the picture is coloured with on every frame, and `barLo` and `barHi`, the scale's printed ends, which change only a few times per second like the numbers on the phone. `noise` is the threshold in °C of the phone's picture noise filter, null while it is off: the grid stays unfiltered so the browser's readouts are, and the browser runs the same 3×3 sigma filter with that threshold on its picture (see `NoiseFilter`). Then markers, timestamp, settings, the corrections (`corrections`, empty until the camera reports them, and `family`, since Xtherm cameras keep the distance in whole metres), recording, sound and CSV state, and the palette as a
   colour table whenever it changes. All temperatures (grid, scale, markers,
   scale settings) are in °C whatever the display unit; the browser converts
   them using the `temperatureUnit` setting (`celsius`, `fahrenheit`,
