@@ -31,25 +31,25 @@ SceneData? buildScene(
   final List<SceneMarker> markers = <SceneMarker>[
     if (layout.showColdest)
       SceneMarker(
-      x: cold.$1,
-      y: cold.$2,
-      temperature: c.printedMin,
-      kind: MarkerKind.coldest,
-    ),
+        x: cold.$1,
+        y: cold.$2,
+        temperature: c.printedMin,
+        kind: MarkerKind.coldest,
+      ),
     if (layout.showHottest)
       SceneMarker(
-      x: hot.$1,
-      y: hot.$2,
-      temperature: c.printedMax,
-      kind: MarkerKind.hottest,
-    ),
+        x: hot.$1,
+        y: hot.$2,
+        temperature: c.printedMax,
+        kind: MarkerKind.hottest,
+      ),
     if (layout.showCentre)
       SceneMarker(
-      x: (f.width ~/ 2).toDouble(),
-      y: (f.height ~/ 2).toDouble(),
-      temperature: c.printedCentre,
-      kind: MarkerKind.centre,
-    ),
+        x: (f.width ~/ 2).toDouble(),
+        y: (f.height ~/ 2).toDouble(),
+        temperature: c.printedCentre,
+        kind: MarkerKind.centre,
+      ),
   ];
   int? highlighted;
   for (int i = 0; i < c.measurePoints.length; i++) {
