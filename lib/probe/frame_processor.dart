@@ -137,6 +137,7 @@ class FrameProcessor {
   /// glide instead of jumping across evenly warm areas.
   (double, double)? hotMarker;
   (double, double)? coldMarker;
+
   /// Where each marker heads: the hottest (coldest) pixel of its spot.
   (int, int)? _hotTarget;
   (int, int)? _coldTarget;
@@ -144,6 +145,7 @@ class FrameProcessor {
   /// Centre of each marker's spot, the 3x3 window a new extreme must beat.
   (int, int)? _hotBox;
   (int, int)? _coldBox;
+
   /// Readings of the markers' spots (their 3x3 windows) in the latest
   /// frame, in °C.
   double _hotBoxTemp = double.nan;
@@ -263,8 +265,7 @@ class FrameProcessor {
     final bool showTemp =
         displaySource == DisplaySource.temperature &&
         !t.lookup(centerCount).isNaN;
-    final bool fixedScale =
-        scale.fixedScale && scale.fixedMax > scale.fixedMin;
+    final bool fixedScale = scale.fixedScale && scale.fixedMax > scale.fixedMin;
     if (fixedScale) {
       scaleLow = scale.fixedMin;
       scaleHigh = scale.fixedMax;
@@ -311,9 +312,7 @@ class FrameProcessor {
       centerTempAlt: alt.lookup(centerCount),
       pointTempAlt: pointCount == null ? null : alt.lookup(pointCount),
       pointCount: pointCount,
-      pointTemp: pointCount == null
-          ? null
-          : t.lookup(pointCount),
+      pointTemp: pointCount == null ? null : t.lookup(pointCount),
       hottest: (hotI % f.width, hotI ~/ f.width),
       coldest: (coldI % f.width, coldI ~/ f.width),
       nanCount: t.nanCount,
