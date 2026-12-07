@@ -315,6 +315,9 @@ class ProbeController extends ChangeNotifier {
   /// null while it is off; the web viewer filters its picture with it.
   double? get noiseThreshold => _processor.noiseThreshold;
 
+  /// Speckle limit belonging to [noiseThreshold].
+  double? get noiseSpeckleCap => _processor.noiseSpeckleCap;
+
   void setPoint((int, int)? p) {
     point = p;
     notifyListeners();
@@ -496,6 +499,8 @@ class ProbeController extends ChangeNotifier {
             for (final MeasurePoint p in _points.points) p.id: (p.x, p.y),
           },
           noiseFilter: _view.noiseFilter,
+          // While the previous picture is still decoding this one is dropped.
+          draw: !_rendering,
         );
 
     if (framesReceived % 75 == 0) {

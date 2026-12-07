@@ -20,6 +20,9 @@ import 'dart:typed_data';
 /// motion do not raise it. Chosen on a P2 Pro, where it comes out at about
 /// 0.15 °C; the recordings and analysis are on the research/display-agc
 /// branch.
+///
+/// The web viewer runs a copy of [sigmaFilter] with the [threshold] and
+/// [speckleCap] the phone sends, so the constants live only here.
 class NoiseFilter {
   /// Threshold as a multiple of [estimateNoise]'s value.
   static const double thresholdPerNoise = 7;
@@ -37,6 +40,8 @@ class NoiseFilter {
 
   double? _noise;
   Float32List _out = Float32List(0);
+  final Uint32List _count = Uint32List(_bins + 1);
+  final Float64List _sum = Float64List(_bins + 1);
 
   /// Current threshold in °C, or null before the first frame.
   double? get threshold => _noise == null
@@ -46,13 +51,20 @@ class NoiseFilter {
   /// Speckle limit in °C belonging to [threshold].
   double get speckleCap => (threshold ?? minThreshold) * capPerThreshold;
 
-  /// Forgets the noise estimate (other camera).
+  /// Forgets the noise estimate (other camera, or the filter was off and
+  /// the camera may have changed meanwhile).
   void reset() => _noise = null;
 
   /// Filters [temps] (°C per pixel, NaN where unknown), [dt] seconds after
-  /// the previous frame. The result is reused by the next call.
+  /// the previous call. The result is overwritten by the next call.
   Float32List apply(Float32List temps, int width, int height, double dt) {
-    final double? estimate = estimateNoise(temps, width, height);
+    final double? estimate = estimateNoise(
+      temps,
+      width,
+      height,
+      count: _count,
+      sum: _sum,
+    );
     if (estimate != null) {
       final double? n = _noise;
       if (n == null) {
@@ -73,16 +85,26 @@ class NoiseFilter {
   }
 }
 
+const double _bin = 0.0025;
+const int _bins = 400;
+
 /// Pixel noise of one frame in °C: the mean of the smaller half of
 /// |pixel − mean of its 4 neighbours| over every second row and column.
 /// Edges and texture fill the upper half, so on most scenes this measures
 /// the grain; unlike the plain median it is not stuck to the camera's
-/// temperature steps. Null when too few pixels are known.
-double? estimateNoise(Float32List t, int w, int h) {
-  const double bin = 0.0025;
-  const int bins = 400;
-  final Uint32List count = Uint32List(bins + 1);
-  final Float64List sum = Float64List(bins + 1);
+/// temperature steps. Null when too few pixels are known. [count] and
+/// [sum] are scratch histograms of 401 bins, reused between frames.
+double? estimateNoise(
+  Float32List t,
+  int w,
+  int h, {
+  Uint32List? count,
+  Float64List? sum,
+}) {
+  count = count?..fillRange(0, _bins + 1, 0);
+  sum = sum?..fillRange(0, _bins + 1, 0);
+  count ??= Uint32List(_bins + 1);
+  sum ??= Float64List(_bins + 1);
   int n = 0;
   for (int y = 1; y < h - 1; y += 2) {
     for (int x = 1; x < w - 1; x += 2) {
@@ -90,7 +112,7 @@ double? estimateNoise(Float32List t, int w, int h) {
       final double d = (t[i] - (t[i - w] + t[i + w] + t[i - 1] + t[i + 1]) / 4)
           .abs();
       if (d.isNaN) continue;
-      final int k = math.min(bins, (d / bin).floor());
+      final int k = math.min(_bins, (d / _bin).floor());
       count[k]++;
       sum[k] += d;
       n++;
@@ -100,7 +122,7 @@ double? estimateNoise(Float32List t, int w, int h) {
   final int half = n ~/ 2;
   int taken = 0;
   double total = 0;
-  for (int k = 0; k <= bins && taken < half; k++) {
+  for (int k = 0; k <= _bins && taken < half; k++) {
     final int c = count[k];
     if (c == 0) continue;
     final int use = math.min(c, half - taken);
@@ -113,6 +135,10 @@ double? estimateNoise(Float32List t, int w, int h) {
 /// The sigma filter with the speckle rule from [src] into [dst], both
 /// width × height temperatures; see [NoiseFilter]. Edge pixels repeat the
 /// outermost row and column. NaN pixels stay NaN and count as dissimilar.
+///
+/// Inner pixels take a fast path without clamping that handles all but
+/// speckle candidates; the border and the candidates go through
+/// [_pixel].
 void sigmaFilter(
   Float32List src,
   Float32List dst,
@@ -122,55 +148,119 @@ void sigmaFilter(
   double cap,
 ) {
   final Float64List nb = Float64List(8);
-  for (int y = 0; y < h; y++) {
+  void border(int x, int y) {
     final int up = (y > 0 ? y - 1 : 0) * w;
     final int row = y * w;
     final int down = (y < h - 1 ? y + 1 : h - 1) * w;
-    for (int x = 0; x < w; x++) {
-      final int l = x > 0 ? x - 1 : 0;
-      final int r = x < w - 1 ? x + 1 : w - 1;
-      final double c = src[row + x];
-      nb[0] = src[up + l];
-      nb[1] = src[up + x];
-      nb[2] = src[up + r];
-      nb[3] = src[row + l];
-      nb[4] = src[row + r];
-      nb[5] = src[down + l];
-      nb[6] = src[down + x];
-      nb[7] = src[down + r];
+    final int l = x > 0 ? x - 1 : 0;
+    final int r = x < w - 1 ? x + 1 : w - 1;
+    nb[0] = src[up + l];
+    nb[1] = src[up + x];
+    nb[2] = src[up + r];
+    nb[3] = src[row + l];
+    nb[4] = src[row + r];
+    nb[5] = src[down + l];
+    nb[6] = src[down + x];
+    nb[7] = src[down + r];
+    dst[row + x] = _pixel(src[row + x], nb, thr, cap);
+  }
+
+  for (int x = 0; x < w; x++) {
+    border(x, 0);
+    if (h > 1) border(x, h - 1);
+  }
+  for (int y = 1; y < h - 1; y++) {
+    border(0, y);
+    if (w > 1) border(w - 1, y);
+    final int end = y * w + w - 1;
+    for (int i = y * w + 1; i < end; i++) {
+      final double c = src[i];
+      final double lo = c - thr;
+      final double hi = c + thr;
       double sum = c;
-      int similar = 1;
-      for (int k = 0; k < 8; k++) {
-        final double d = nb[k] - c;
-        if (d <= thr && d >= -thr) {
-          sum += nb[k];
-          similar++;
-        }
+      int n = 1;
+      double v = src[i - w - 1];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
       }
-      if (similar >= 3 || c.isNaN) {
-        dst[row + x] = sum / similar;
+      v = src[i - w];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
+      }
+      v = src[i - w + 1];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
+      }
+      v = src[i - 1];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
+      }
+      v = src[i + 1];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
+      }
+      v = src[i + w - 1];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
+      }
+      v = src[i + w];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
+      }
+      v = src[i + w + 1];
+      if (v >= lo && v <= hi) {
+        sum += v;
+        n++;
+      }
+      if (n >= 3 || c.isNaN) {
+        dst[i] = sum / n;
         continue;
       }
-      // Speckle candidate: median of the 8 neighbours, if all are known.
-      bool known = true;
-      for (int k = 0; k < 8; k++) {
-        if (nb[k].isNaN) known = false;
-      }
-      if (!known) {
-        dst[row + x] = c;
-        continue;
-      }
-      for (int i = 1; i < 8; i++) {
-        final double v = nb[i];
-        int j = i - 1;
-        while (j >= 0 && nb[j] > v) {
-          nb[j + 1] = nb[j];
-          j--;
-        }
-        nb[j + 1] = v;
-      }
-      final double median = (nb[3] + nb[4]) / 2;
-      dst[row + x] = (c - median).abs() < cap ? median : c;
+      nb[0] = src[i - w - 1];
+      nb[1] = src[i - w];
+      nb[2] = src[i - w + 1];
+      nb[3] = src[i - 1];
+      nb[4] = src[i + 1];
+      nb[5] = src[i + w - 1];
+      nb[6] = src[i + w];
+      nb[7] = src[i + w + 1];
+      dst[i] = _pixel(c, nb, thr, cap);
     }
   }
+}
+
+/// One pixel [c] with its 8 neighbours [nb], which it may reorder.
+double _pixel(double c, Float64List nb, double thr, double cap) {
+  double sum = c;
+  int similar = 1;
+  bool known = true;
+  for (int k = 0; k < 8; k++) {
+    final double d = nb[k] - c;
+    if (d <= thr && d >= -thr) {
+      sum += nb[k];
+      similar++;
+    }
+    if (nb[k].isNaN) known = false;
+  }
+  if (similar >= 3 || c.isNaN) return sum / similar;
+  // Speckle candidate: median of the 8 neighbours, if all are known.
+  if (!known) return c;
+  for (int i = 1; i < 8; i++) {
+    final double v = nb[i];
+    int j = i - 1;
+    while (j >= 0 && nb[j] > v) {
+      nb[j + 1] = nb[j];
+      j--;
+    }
+    nb[j + 1] = v;
+  }
+  final double median = (nb[3] + nb[4]) / 2;
+  return (c - median).abs() < cap ? median : c;
 }

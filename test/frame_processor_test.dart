@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:t2s_thermal/probe/display_agc.dart';
 import 'package:t2s_thermal/probe/frame_processor.dart';
+import 'package:t2s_thermal/probe/noise_filter.dart';
 import 'package:t2s_thermal/t2s/flat_field.dart';
 import 'package:t2s_thermal/t2s/shutter_correction.dart';
 import 'package:t2s_thermal/t2s/t2s_frame.dart';
@@ -45,6 +46,7 @@ const ScaleOptions autoScale = (
   ScaleOptions scale = autoScale,
   AgcParams agc = const AgcParams(),
   bool noiseFilter = false,
+  bool draw = true,
 }) => p.process(
   f,
   settings: settings,
@@ -57,6 +59,7 @@ const ScaleOptions autoScale = (
   scale: scale,
   agc: agc,
   noiseFilter: noiseFilter,
+  draw: draw,
 );
 
 void main() {
@@ -384,6 +387,31 @@ void main() {
       );
       expect(r.picture, isNull);
       expect(p.noiseThreshold, isNull);
+      expect(p.noiseSpeckleCap, isNull);
+    });
+
+    test('undrawn frames build no picture but keep the threshold', () {
+      final FrameProcessor p = FrameProcessor();
+      run(p, speckled(), noiseFilter: true);
+      final double thr = p.noiseThreshold!;
+      expect(p.noiseSpeckleCap, closeTo(thr * 8 / 3, 1e-9));
+      final r = run(p, speckled(), noiseFilter: true, draw: false);
+      expect(r.picture, isNull);
+      expect(p.stats, isNotNull);
+      expect(p.noiseThreshold, thr);
+    });
+
+    test('noise estimate starts afresh after the filter was off', () {
+      T2sFrame grainy() =>
+          tinyFrame(16, 8, (int x, int y) => 1200 + (x * 5 + y * 3) % 7);
+      final FrameProcessor p = FrameProcessor();
+      run(p, tinyFrame(16, 8, (int x, int y) => 1200), noiseFilter: true);
+      expect(p.noiseThreshold, NoiseFilter.minThreshold);
+      run(p, grainy());
+      expect(p.noiseThreshold, isNull);
+      // Without the restart the quiet floor would rise only over seconds.
+      run(p, grainy(), noiseFilter: true);
+      expect(p.noiseThreshold, NoiseFilter.maxThreshold);
     });
   });
 

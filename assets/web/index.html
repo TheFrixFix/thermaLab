@@ -394,12 +394,19 @@ function draw() {
   paintScene(cw, ch, sizeFactor, true);
 }
 
-// The phone's picture noise filter (lib/probe/noise_filter.dart), on the
-// grid in °C with the threshold the phone sends: each pixel becomes the
-// mean of itself and its 3x3 neighbours within thr; with fewer than 3
-// similar pixels it takes the neighbours' median if within cap of it.
-function denoise(t, w, hh, thr) {
-  const cap = thr * 8 / 3, out = new Float32Array(t.length), nb = new Float32Array(8);
+// The phone's picture noise filter (sigmaFilter in lib/probe/noise_filter.dart)
+// on the grid in °C, with the threshold and speckle limit the phone sends:
+// each pixel becomes the mean of itself and its 3x3 neighbours within thr;
+// with fewer than 3 similar pixels it takes the neighbours' median if within
+// cap of it. The grid comes in 0.1 °C steps, so thr is at least one step:
+// below that, neighbours one step away would count as dissimilar and most
+// pixels would fall to the median. The result is reused by the next call.
+let denoised = new Float32Array(0);
+const denoiseNb = new Float32Array(8);
+function denoise(t, w, hh, thr, cap) {
+  thr = Math.max(thr, 0.1 + 1e-6);
+  if (denoised.length !== t.length) denoised = new Float32Array(t.length);
+  const out = denoised, nb = denoiseNb;
   for (let y = 0; y < hh; y++) {
     const up = (y > 0 ? y - 1 : 0) * w, row = y * w, down = (y < hh - 1 ? y + 1 : hh - 1) * w;
     for (let x = 0; x < w; x++) {
@@ -429,7 +436,7 @@ function colorize() {
   // Noise filter first (°C), then brightness levels, then sharpening, like
   // the phone. Tenths of °C, or °C when filtered.
   const lo = h.lo, span = Math.max(h.hi - h.lo, 0.01);
-  const t = h.noise ? denoise(frame.temps, h.w, h.h, h.noise) : frame.temps, f = h.noise ? 1 : 10, n = t.length;
+  const t = h.noise ? denoise(frame.temps, h.w, h.h, h.noise, h.noiseCap) : frame.temps, f = h.noise ? 1 : 10, n = t.length;
   if (!levels || levels.length !== n) levels = new Float32Array(n);
   const lv = levels;
   for (let i = 0; i < n; i++) {

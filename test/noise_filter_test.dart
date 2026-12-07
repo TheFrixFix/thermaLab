@@ -104,6 +104,48 @@ void main() {
     });
   });
 
+  test('fast path matches the plain rule on every pixel', () {
+    final Float32List t = noisy(0.12, seed: 7);
+    t[3 * w + 3] = double.nan;
+    t[0] = double.nan;
+    t[20 * w + 20] = 21;
+    t[21 * w + 40] = 20.35;
+    final Float32List out = filter(t);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        final double c = t[y * w + x];
+        final List<double> nb = <double>[
+          for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+              if (dx != 0 || dy != 0)
+                t[(y + dy).clamp(0, h - 1) * w + (x + dx).clamp(0, w - 1)],
+        ];
+        final List<double> similar = <double>[
+          c,
+          for (final double v in nb)
+            if ((v - c).abs() <= 0.15) v,
+        ];
+        double want;
+        if (c.isNaN) {
+          want = double.nan;
+        } else if (similar.length >= 3) {
+          want = similar.reduce((double a, double b) => a + b) / similar.length;
+        } else if (nb.any((double v) => v.isNaN)) {
+          want = c;
+        } else {
+          nb.sort();
+          final double median = (nb[3] + nb[4]) / 2;
+          want = (c - median).abs() < 0.4 ? median : c;
+        }
+        if (want.isNaN) {
+          expect(out[y * w + x], isNaN, reason: '($x, $y)');
+        } else {
+          expect(out[y * w + x], closeTo(want, 1e-4), reason: '($x, $y)');
+        }
+      }
+    }
+  });
+
   group('noise estimate', () {
     test('proportional to the grain, deaf to a smooth gradient', () {
       // Mean of the smaller half of |pixel - 4-neighbour mean| is about
