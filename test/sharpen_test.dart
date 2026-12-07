@@ -123,6 +123,33 @@ void main() {
     expect(s[3 * w + 5], closeTo(100, 1e-3));
   });
 
+  test('a large patch without values adds no rim around it', () {
+    // Brightness rising downwards, the left third empty (model without a
+    // temperature there). Beside the patch each pixel has a lighter
+    // neighbour below, so a fill that pulled its blur down would lift it.
+    final Float32List a = picture(
+      (int x, int y) => x < 5 ? double.nan : 100 + 10.0 * y,
+    );
+    final Float32List s = sharpened(a, 1.5);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        if (x < 5) {
+          expect(s[y * w + x].isNaN, isTrue);
+        } else if (y >= 2 && y < h - 2) {
+          // Away from the top and bottom border, where the repeated
+          // border bends the ramp. The fill is an estimate, so allow a
+          // fraction of a level; a fill of 0 lifted these by 10.
+          expect(s[y * w + x], closeTo(a[y * w + x], 1), reason: '($x, $y)');
+        }
+      }
+    }
+  });
+
+  test('a picture without any value stays empty', () {
+    final Float32List a = picture((int x, int y) => double.nan);
+    expect(sharpened(a, 1.5).every((double v) => v.isNaN), isTrue);
+  });
+
   test('a stronger level moves an edge pixel further', () {
     final Float32List a = picture(ramp);
     double light(Sharpening s) => sharpened(a, s.amount)[4 * w + 9];

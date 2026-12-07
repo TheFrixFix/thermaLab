@@ -549,9 +549,9 @@ class ProbeController extends ChangeNotifier {
     // picture: temperatures, scale and readouts never see it.
     if (_levels.length != w * h) _levels = Float32List(w * h);
     final Float32List levels = _levels;
-    // Sharpening's noise threshold in levels; for plain counts, whose
-    // noise in levels is unknown, none.
+    // Sharpening's noise threshold in levels.
     double threshold = 0;
+    double amount = sharpening.amount;
     if (byTemperature) {
       final double span = math.max(hi - lo, 0.5);
       threshold = sharpenNoiseFloor / span * 255;
@@ -578,8 +578,17 @@ class ProbeController extends ChangeNotifier {
       for (int i = 0; i < w * h; i++) {
         levels[i] = (((counts[i] - lo) / span) * 255).clamp(0, 255).toDouble();
       }
+      // The noise threshold in counts, from how many counts make a degree
+      // in the middle of this frame. Without that, no sharpening: noise
+      // could not be told from detail.
+      final double perDegree = _countsPerDegree(t, (lo + hi) ~/ 2);
+      if (perDegree.isFinite && perDegree > 0) {
+        threshold = sharpenNoiseFloor * perDegree / span * 255;
+      } else {
+        amount = 0;
+      }
     }
-    _sharpener.apply(levels, w, h, sharpening.amount, threshold: threshold);
+    _sharpener.apply(levels, w, h, amount, threshold: threshold);
     final Uint32List pixels = Uint32List(w * h);
     for (int i = 0; i < w * h; i++) {
       final double v = levels[i];
@@ -601,6 +610,16 @@ class ProbeController extends ChangeNotifier {
         _measurement.checkFrame();
       },
     );
+  }
+
+  /// Counts per °C of [t] around [count], or NaN where the model has no
+  /// temperatures there.
+  static double _countsPerDegree(TemperatureTable t, int count) {
+    const int reach = 64;
+    final int a = (count - reach).clamp(0, kTableSize - 1);
+    final int b = (count + reach).clamp(0, kTableSize - 1);
+    final double degrees = t.values[b] - t.values[a];
+    return degrees.isNaN || degrees <= 0 ? double.nan : (b - a) / degrees;
   }
 
   /// Writes the current raw frame plus a JSON report and opens the share

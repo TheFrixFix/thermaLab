@@ -143,34 +143,62 @@ class Sharpener {
     }
   }
 
-  /// Gives each NaN pixel the mean of the valid pixels around it (or 0),
-  /// so the passes need no checks. Returns the NaN pixels, or null if
-  /// there are none, the usual case.
+  /// Gives each NaN pixel a stand-in value so the passes need no checks,
+  /// working inward from the edge of each patch: every round, the NaN
+  /// pixels next to a filled one get the mean of their filled neighbours.
+  /// So a valid pixel's blur only ever sees values of the picture around
+  /// it, never an arbitrary fill, and a patch adds no rim. Returns the NaN
+  /// pixels, or null if there are none, the usual case.
   static List<int>? _fillMissing(Float32List a, int w, int h) {
     List<int>? missing;
     for (int i = 0; i < w * h; i++) {
       if (a[i].isNaN) (missing ??= <int>[]).add(i);
     }
     if (missing == null) return null;
-    final Float32List filled = Float32List(missing.length);
-    for (int k = 0; k < missing.length; k++) {
-      final int x = missing[k] % w;
-      final int y = missing[k] ~/ w;
-      double sum = 0;
-      int count = 0;
-      for (int yy = math.max(y - 1, 0); yy <= math.min(y + 1, h - 1); yy++) {
-        for (int xx = math.max(x - 1, 0); xx <= math.min(x + 1, w - 1); xx++) {
-          final double v = a[yy * w + xx];
-          if (!v.isNaN) {
-            sum += v;
-            count++;
+    List<int> pending = missing;
+    final List<int> done = <int>[];
+    final List<double> values = <double>[];
+    while (pending.isNotEmpty) {
+      final List<int> rest = <int>[];
+      done.clear();
+      values.clear();
+      for (final int i in pending) {
+        final int x = i % w;
+        final int y = i ~/ w;
+        double sum = 0;
+        int count = 0;
+        for (int yy = math.max(y - 1, 0); yy <= math.min(y + 1, h - 1); yy++) {
+          for (
+            int xx = math.max(x - 1, 0);
+            xx <= math.min(x + 1, w - 1);
+            xx++
+          ) {
+            final double v = a[yy * w + xx];
+            if (!v.isNaN) {
+              sum += v;
+              count++;
+            }
           }
         }
+        if (count > 0) {
+          done.add(i);
+          values.add(sum / count);
+        } else {
+          rest.add(i);
+        }
       }
-      filled[k] = count > 0 ? sum / count : 0;
-    }
-    for (int k = 0; k < missing.length; k++) {
-      a[missing[k]] = filled[k];
+      if (done.isEmpty) {
+        // No valid pixel anywhere: nothing to sharpen against.
+        for (final int i in rest) {
+          a[i] = 0;
+        }
+        break;
+      }
+      // Written after the round, so the result does not depend on order.
+      for (int k = 0; k < done.length; k++) {
+        a[done[k]] = values[k];
+      }
+      pending = rest;
     }
     return missing;
   }
