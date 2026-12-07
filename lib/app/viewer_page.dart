@@ -62,7 +62,7 @@ class _ViewerPageState extends State<ViewerPage> {
   int _iconQuarters = 0;
 
   double _iconTurns() {
-    final int step = (c.viewTurns - _iconQuarters) % 4;
+    final int step = (c.screenTurns - _iconQuarters) % 4;
     _iconQuarters += step == 3 ? -1 : step;
     return _iconQuarters / 4;
   }
@@ -300,7 +300,15 @@ class _ViewerPageState extends State<ViewerPage> {
                     child: Stack(
                       children: <Widget>[
                         Positioned.fill(child: Center(child: _sceneArea())),
-                        if (!_arranging) Positioned.fill(child: sheet),
+                        // Turned like the overlays, so it reads upright
+                        // with the phone sideways.
+                        if (!_arranging)
+                          Positioned.fill(
+                            child: RotatedBox(
+                              quarterTurns: c.screenTurns,
+                              child: sheet,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -557,9 +565,10 @@ class _ViewerPageState extends State<ViewerPage> {
     // The scene is drawn in the reading orientation, the picture already
     // turned back by the display orientation; turning it all by the display
     // orientation puts the picture where the image rotation says and turns
-    // only the clock, scale and labels. RotatedBox maps touches back, so
-    // dragging works in any orientation.
-    return RotatedBox(quarterTurns: c.viewTurns % 4, child: scene);
+    // only the clock, scale and labels. Upside down Android has turned the
+    // app already, so only the rest is turned here. RotatedBox maps touches
+    // back, so dragging works in any orientation.
+    return RotatedBox(quarterTurns: c.screenTurns, child: scene);
   }
 
   Widget _toolbar() {

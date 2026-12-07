@@ -343,6 +343,8 @@ class ProbeController extends ChangeNotifier {
   SceneLayout get layout => _view.layout;
   int get viewTurns => _view.viewTurns;
   bool get autoViewTurns => _view.autoViewTurns;
+  int get appTurns => _view.appTurns;
+  int get screenTurns => _view.screenTurns;
   int get pictureTurns => _view.pictureTurns;
   int get labelOutline => _view.labelOutline;
   ScaleStyle get scaleStyle => _view.scaleStyle;

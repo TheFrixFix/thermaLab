@@ -140,9 +140,11 @@ class _SettingsSheetState extends State<SettingsSheet> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
+        // Turned sideways the sheet has only the phone's width to grow
+        // in, so it also keeps some of that free for the picture.
         final double normal = math.min(
           MediaQuery.sizeOf(context).height * 0.4,
-          box.maxHeight,
+          box.maxHeight * 0.6,
         );
         final double tall = math.max(normal, box.maxHeight - 48);
         final bool open = widget.size != SheetSize.closed;

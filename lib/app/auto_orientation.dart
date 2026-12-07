@@ -7,7 +7,8 @@ import '../probe/probe_controller.dart';
 import '../render/geometry.dart' as geometry;
 
 /// Feeds the phone's tilt to the display orientation while it is set to
-/// follow the phone. The app is locked to portrait, so the tilt comes from
+/// follow the phone, and has Android turn the whole app while the phone is
+/// upside down. The app is locked to portrait, so the tilt comes from
 /// the orientation sensor (channel `t2s_thermal/orientation` in
 /// `MainActivity.kt`), read only while automatic orientation is on and the
 /// app is in front.
@@ -24,8 +25,19 @@ class AutoOrientation {
 
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<dynamic>? _tilt;
+  int _appTurns = 0;
 
   void _update() {
+    // Upside down the whole app turns; Android does that when asked for
+    // reverse portrait. Sideways the app stays portrait.
+    if (controller.appTurns != _appTurns) {
+      _appTurns = controller.appTurns;
+      SystemChrome.setPreferredOrientations(<DeviceOrientation>[
+        _appTurns == 2
+            ? DeviceOrientation.portraitDown
+            : DeviceOrientation.portraitUp,
+      ]);
+    }
     final AppLifecycleState? state = WidgetsBinding.instance.lifecycleState;
     final bool want =
         controller.autoViewTurns &&

@@ -11,7 +11,8 @@ import 'probe/probe_controller.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // The thermal view turns on its own (edit mode); the app frame stays put.
+  // The overlays turn on their own; only upside down does the whole app
+  // turn (AutoOrientation).
   SystemChrome.setPreferredOrientations(<DeviceOrientation>[
     DeviceOrientation.portraitUp,
   ]);

@@ -70,8 +70,17 @@ class ViewSettings {
   int _chosenViewTurns = 0;
   int _sensedViewTurns = 0;
 
-  /// Display orientation follows how the phone is held.
-  bool autoViewTurns = false;
+  /// Display orientation follows how the phone is held. On by default.
+  bool autoViewTurns = true;
+
+  /// Turns of the whole app on the phone: upside down while the display
+  /// orientation follows the phone, where Android turns the app; otherwise
+  /// the app stays portrait and only the overlays turn.
+  int get appTurns => autoViewTurns && viewTurns == 2 ? 2 : 0;
+
+  /// Turns the viewer applies on screen to what is drawn in the reading
+  /// orientation, after Android has turned the app by [appTurns].
+  int get screenTurns => (viewTurns - appTurns) % 4;
 
   /// Turns of the picture in the reading orientation, the one the overlays
   /// are upright in. Photos, videos and the stream are drawn this way; the
@@ -160,7 +169,7 @@ class ViewSettings {
       Sharpening.medium,
     );
     _chosenViewTurns = prefs.getInt('viewTurns') ?? 0;
-    autoViewTurns = prefs.getBool('autoViewTurns') ?? false;
+    autoViewTurns = prefs.getBool('autoViewTurns') ?? true;
     flatFieldEnabled = prefs.getBool('flatFieldEnabled') ?? true;
     final String? paletteName = prefs.getString('palette');
     palette = Palette.all.firstWhere(
@@ -284,11 +293,8 @@ class ViewSettings {
       case 'viewTurns':
         final int? v = asInt();
         if (v == null) return;
-        // Picking an orientation ends following the phone.
         _chosenViewTurns = v % 4;
-        autoViewTurns = false;
         await prefs.setInt('viewTurns', _chosenViewTurns);
-        await prefs.setBool('autoViewTurns', false);
       case 'autoViewTurns':
         if (value is! bool) return;
         autoViewTurns = value;

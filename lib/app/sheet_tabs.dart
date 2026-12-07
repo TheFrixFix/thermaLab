@@ -212,9 +212,12 @@ class SheetTabContent extends StatelessWidget {
                   title: 'Display',
                   note: 'Turns labels and buttons',
                   children: <Widget>[
+                    // Greyed out while the phone sets the orientation.
                     _Turns(
                       value: c.viewTurns,
-                      onSelect: (int v) => c.applySetting('viewTurns', v),
+                      onSelect: c.autoViewTurns
+                          ? null
+                          : (int v) => c.applySetting('viewTurns', v),
                     ),
                     const SizedBox(height: 4),
                     Row(
@@ -965,10 +968,10 @@ class _Seg<T> extends StatelessWidget {
 
 /// Quarter turns as four segments: 0°, 90°, 180°, 270°.
 class _Turns extends StatelessWidget {
-  const _Turns({required this.value, required this.onSelect});
+  const _Turns({required this.value, this.onSelect});
 
   final int value;
-  final ValueChanged<int> onSelect;
+  final ValueChanged<int>? onSelect;
 
   @override
   Widget build(BuildContext context) => _Seg<int>(
