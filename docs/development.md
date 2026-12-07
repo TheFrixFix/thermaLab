@@ -17,7 +17,7 @@ The APK is in `build/app/outputs/flutter-apk/app-release.apk`.
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows/ci.yml`) runs analyze and the tests on every pull request and every push to main, on an exact Flutter version pinned in the workflow; bump it there when you upgrade Flutter locally, so CI and your machine report the same analyze results. Analyze runs with infos not fatal, so the known `package:flutter/material.dart` deprecation infos pass, while errors and warnings fail the check. CI does not build the APK; the release workflow does (see Versioning and releases).
+GitHub Actions (`.github/workflows/ci.yml`) checks that lib/ and test/ are formatted with dart format, and runs analyze and the tests, on every pull request and every push to main, on an exact Flutter version pinned in the workflow; bump it there when you upgrade Flutter locally, so CI and your machine report the same analyze results. Analyze runs with infos not fatal, so the known `package:flutter/material.dart` deprecation infos pass, while errors and warnings fail the check. CI does not build the APK; the release workflow does (see Versioning and releases).
 
 Pull requests are squash-merged (the only merge method the repository allows), so main has one commit per pull request, dated when it was merged; git log --oneline lists the merged changes in order.
 
