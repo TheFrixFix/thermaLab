@@ -210,9 +210,7 @@ class SheetTabContent extends StatelessWidget {
               Expanded(
                 child: _Card(
                   title: 'Display',
-                  note:
-                      'Turns clock, scale, labels and buttons, '
-                      'not the picture. Auto follows how the phone is held',
+                  note: 'Turns labels and buttons',
                   children: <Widget>[
                     _Turns(
                       value: c.viewTurns,
@@ -222,7 +220,10 @@ class SheetTabContent extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         const Expanded(
-                          child: Text('Auto', style: TextStyle(fontSize: 13)),
+                          child: Text(
+                            'Auto rotation',
+                            style: TextStyle(fontSize: 13),
+                          ),
                         ),
                         Switch(
                           value: c.autoViewTurns,
