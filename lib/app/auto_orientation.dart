@@ -32,6 +32,7 @@ class AutoOrientation {
     // reverse portrait. Sideways the app stays portrait.
     if (controller.appTurns != _appTurns) {
       _appTurns = controller.appTurns;
+      debugPrint('[orientation] app turns $_appTurns');
       SystemChrome.setPreferredOrientations(<DeviceOrientation>[
         _appTurns == 2
             ? DeviceOrientation.portraitDown
@@ -43,13 +44,20 @@ class AutoOrientation {
         controller.autoViewTurns &&
         (state == null || state == AppLifecycleState.resumed);
     if (want && _tilt == null) {
+      debugPrint('[orientation] sensor on ($state)');
       _tilt = _channel.receiveBroadcastStream().listen((dynamic degrees) {
         if (degrees is! int) return;
-        controller.setSensedViewTurns(
-          geometry.displayTurnsForTilt(degrees, controller.viewTurns),
+        final int turns = geometry.displayTurnsForTilt(
+          degrees,
+          controller.viewTurns,
         );
+        if (turns != controller.viewTurns) {
+          debugPrint('[orientation] tilt $degrees° → display turns $turns');
+        }
+        controller.setSensedViewTurns(turns);
       }, onError: (Object _) {});
     } else if (!want && _tilt != null) {
+      debugPrint('[orientation] sensor off ($state)');
       _tilt!.cancel();
       _tilt = null;
     }

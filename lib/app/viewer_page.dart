@@ -829,17 +829,18 @@ class _ToolButton extends StatelessWidget {
       onTap: onPressed,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            AnimatedRotation(
-              turns: turns,
-              duration: const Duration(milliseconds: 250),
-              child: Icon(icon, color: fg, size: 30),
-            ),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(color: fg, fontSize: 12)),
-          ],
+        // Icon and label turn together, so the label stays readable.
+        child: AnimatedRotation(
+          turns: turns,
+          duration: const Duration(milliseconds: 250),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(icon, color: fg, size: 30),
+              const SizedBox(height: 2),
+              Text(label, style: TextStyle(color: fg, fontSize: 12)),
+            ],
+          ),
         ),
       ),
     );

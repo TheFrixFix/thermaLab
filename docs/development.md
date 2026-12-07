@@ -98,6 +98,6 @@ the PATH. The connect port changes whenever wireless debugging restarts
 (screen lock, network change); `adb mdns services` lists the current one.
 
 The app logs to logcat with the prefixes `[probe]`, `[capture]` and
-`[overlay]`; every 75 frames it prints a line with frame rate, sensor and
+`[overlay]`, and `[orientation]` for the automatic display orientation; every 75 frames it prints a line with frame rate, sensor and
 shutter temperatures and the centre reading. *Diagnostics → Export* shares a
 raw frame, the shutter reference and a JSON report with all metadata.

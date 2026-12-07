@@ -185,7 +185,7 @@ class SheetTabContent extends StatelessWidget {
               Expanded(
                 child: _Card(
                   title: 'Image',
-                  note: 'Turns the camera picture',
+                  note: 'Turns the camera picture relative to the phone',
                   children: <Widget>[
                     _Turns(
                       value: c.quarterTurns,
