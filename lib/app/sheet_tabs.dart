@@ -104,7 +104,9 @@ class SheetTabContent extends StatelessWidget {
           onSelect: (Sharpening v) => c.applySetting('sharpening', v.name),
         ),
       ),
-      const _Note('Crisper outlines. Temperatures are not affected.'),
+      const _Note(
+        'Filter to make outlines crisper. Slightly less accurate image.',
+      ),
       const _Sub('Image elements'),
       _Pad(
         Wrap(
