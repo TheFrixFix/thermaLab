@@ -71,4 +71,21 @@ void main() {
       }
     }
   });
+
+  test('display orientation turns against the tilt of the phone', () {
+    expect(displayTurnsForTilt(0, 0), 0);
+    expect(displayTurnsForTilt(90, 0), 3); // left side up: turn back left
+    expect(displayTurnsForTilt(180, 0), 2);
+    expect(displayTurnsForTilt(270, 0), 1); // right side up
+    expect(displayTurnsForTilt(350, 1), 0);
+  });
+
+  test('display orientation holds near the 45° boundary', () {
+    expect(displayTurnsForTilt(50, 0), 0);
+    expect(displayTurnsForTilt(60, 0), 3);
+    expect(displayTurnsForTilt(40, 3), 3);
+    expect(displayTurnsForTilt(30, 3), 0);
+    expect(displayTurnsForTilt(315, 0), 0);
+    expect(displayTurnsForTilt(-1, 2), 2); // lying flat
+  });
 }

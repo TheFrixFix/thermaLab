@@ -64,8 +64,22 @@ class ViewSettings {
   /// Display orientation: clockwise quarter turns of the clock, scale,
   /// marker labels and button icons on the phone screen, for holding the
   /// phone sideways. The picture stays where [quarterTurns] puts it, like
-  /// the preview of a phone camera app.
-  int viewTurns = 0;
+  /// the preview of a phone camera app. Follows the phone's tilt while
+  /// [autoViewTurns] is on, otherwise the user's choice.
+  int get viewTurns => autoViewTurns ? _sensedViewTurns : _chosenViewTurns;
+  int _chosenViewTurns = 0;
+  int _sensedViewTurns = 0;
+
+  /// Display orientation follows how the phone is held. On by default.
+  bool autoViewTurns = true;
+
+  /// Turns of the whole app on the phone: upside down Android turns the
+  /// app; sideways it stays portrait and only the overlays turn.
+  int get appTurns => viewTurns == 2 ? 2 : 0;
+
+  /// Turns the viewer applies on screen to what is drawn in the reading
+  /// orientation, after Android has turned the app by [appTurns].
+  int get screenTurns => (viewTurns - appTurns) % 4;
 
   /// Turns of the picture in the reading orientation, the one the overlays
   /// are upright in. Photos, videos and the stream are drawn this way; the
@@ -153,7 +167,8 @@ class ViewSettings {
       prefs.getString('sharpening'),
       Sharpening.medium,
     );
-    viewTurns = prefs.getInt('viewTurns') ?? 0;
+    _chosenViewTurns = prefs.getInt('viewTurns') ?? 0;
+    autoViewTurns = prefs.getBool('autoViewTurns') ?? true;
     flatFieldEnabled = prefs.getBool('flatFieldEnabled') ?? true;
     final String? paletteName = prefs.getString('palette');
     palette = Palette.all.firstWhere(
@@ -277,8 +292,21 @@ class ViewSettings {
       case 'viewTurns':
         final int? v = asInt();
         if (v == null) return;
-        viewTurns = v % 4;
-        await prefs.setInt('viewTurns', viewTurns);
+        _chosenViewTurns = v % 4;
+        await prefs.setInt('viewTurns', _chosenViewTurns);
+      case 'autoViewTurns':
+        if (value is! bool) return;
+        // Starts from what is shown until the sensor reports a tilt, so an
+        // old reading (or a phone lying flat) does not turn the display.
+        // Switched off, it keeps what is shown: nothing turns until the user
+        // picks another orientation.
+        if (value && !autoViewTurns) _sensedViewTurns = _chosenViewTurns;
+        if (!value && autoViewTurns) {
+          _chosenViewTurns = _sensedViewTurns;
+          await prefs.setInt('viewTurns', _chosenViewTurns);
+        }
+        autoViewTurns = value;
+        await prefs.setBool('autoViewTurns', value);
       case 'mirror':
         if (value is! bool) return;
         mirror = value;
@@ -339,6 +367,14 @@ class ViewSettings {
     notify();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString('palette', p.name);
+  }
+
+  /// The display orientation for the phone's current tilt, used while
+  /// [autoViewTurns] is on. Not saved: it is sensed again on the next start.
+  void setSensedViewTurns(int turns) {
+    if (turns % 4 == _sensedViewTurns) return;
+    _sensedViewTurns = turns % 4;
+    if (autoViewTurns) notify();
   }
 
   Future<void> rotate() async {

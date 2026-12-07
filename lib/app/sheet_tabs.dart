@@ -16,6 +16,7 @@ import '../render/palette.dart';
 import '../render/scene_layout.dart';
 import '../render/sharpen.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
+import 'display_turned.dart';
 import 'measurement_sliders.dart';
 import 'overlay_calibration_page.dart';
 import 'settings_sheet.dart';
@@ -185,7 +186,7 @@ class SheetTabContent extends StatelessWidget {
               Expanded(
                 child: _Card(
                   title: 'Image',
-                  note: 'Turns the camera picture',
+                  note: 'Turns the camera picture relative to the phone',
                   children: <Widget>[
                     _Turns(
                       value: c.quarterTurns,
@@ -210,13 +211,30 @@ class SheetTabContent extends StatelessWidget {
               Expanded(
                 child: _Card(
                   title: 'Display',
-                  note:
-                      'Turns clock, scale, labels and buttons, '
-                      'not the picture',
+                  note: 'Turns labels and buttons',
                   children: <Widget>[
+                    // Greyed out while the phone sets the orientation.
                     _Turns(
                       value: c.viewTurns,
-                      onSelect: (int v) => c.applySetting('viewTurns', v),
+                      onSelect: c.autoViewTurns
+                          ? null
+                          : (int v) => c.applySetting('viewTurns', v),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text(
+                            'Auto rotation',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                        Switch(
+                          value: c.autoViewTurns,
+                          onChanged: (bool v) =>
+                              c.applySetting('autoViewTurns', v),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -560,7 +578,12 @@ class SheetTabContent extends StatelessWidget {
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => ProbePage(controller: c)),
+          MaterialPageRoute<void>(
+            builder: (_) => DisplayTurned(
+              controller: c,
+              child: ProbePage(controller: c),
+            ),
+          ),
         ),
       ),
       if (kCameraOverlayEnabled) ...<Widget>[
@@ -576,8 +599,10 @@ class SheetTabContent extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) =>
-                  OverlayCalibrationPage(controller: c, overlay: overlay),
+              builder: (_) => DisplayTurned(
+                controller: c,
+                child: OverlayCalibrationPage(controller: c, overlay: overlay),
+              ),
             ),
           ),
         ),
@@ -625,11 +650,10 @@ class SheetTabContent extends StatelessWidget {
           final String? version = info.data == null
               ? null
               : '${info.data!.version} (${info.data!.buildNumber})';
-          return AboutListTile(
-            applicationName: 'thermaLab',
-            applicationVersion: version,
-            applicationLegalese: 'GNU General Public License v3.0',
-            child: Text(version == null ? 'About' : 'About · $version'),
+          return ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(version == null ? 'About' : 'About · $version'),
+            onTap: () => _showAbout(context, c, version),
           );
         },
       ),
@@ -637,34 +661,82 @@ class SheetTabContent extends StatelessWidget {
   }
 }
 
-Future<void> measureLensShading(BuildContext context, ProbeController c) async {
+/// About and licenses, turned with the display like the sheet. Built here
+/// instead of with AboutDialog, whose license page would not be turned.
+void _showAbout(BuildContext context, ProbeController c, String? version) {
+  showDialog<void>(
+    context: context,
+    builder: (BuildContext context) => DisplayTurned(
+      controller: c,
+      child: AlertDialog(
+        title: const Text('thermaLab'),
+        content: Text(
+          '${version ?? ''}\n\nGNU General Public License v3.0',
+          textAlign: TextAlign.start,
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DisplayTurned(
+                  controller: c,
+                  child: LicensePage(
+                    applicationName: 'thermaLab',
+                    applicationVersion: version,
+                    applicationLegalese: 'GNU General Public License v3.0',
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('Licenses'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// [messenger] shows the result; by default the one around [context].
+Future<void> measureLensShading(
+  BuildContext context,
+  ProbeController c, {
+  ScaffoldMessengerState? messenger,
+}) async {
   final bool? go = await showDialog<bool>(
     context: context,
-    builder: (BuildContext context) => AlertDialog(
-      title: const Text('Measure lens shading'),
-      content: const Text(
-        'Point the camera at a surface that has the same temperature '
-        'everywhere: a plain wall, a closed door, or a sheet of paper held '
-        'a few centimetres in front of the lens (blurry is fine). Keep it '
-        'filling the whole picture and hold still for about three seconds.',
+    builder: (BuildContext context) => DisplayTurned(
+      controller: c,
+      child: AlertDialog(
+        title: const Text('Measure lens shading'),
+        content: const Text(
+          'Point the camera at a surface that has the same temperature '
+          'everywhere: a plain wall, a closed door, or a sheet of paper held '
+          'a few centimetres in front of the lens (blurry is fine). Keep it '
+          'filling the whole picture and hold still for about three seconds.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Start'),
+          ),
+        ],
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Start'),
-        ),
-      ],
     ),
   );
   if (go != true || !context.mounted) return;
   // Taken now: the sheet may be closed while the camera measures.
-  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final ScaffoldMessengerState shown =
+      messenger ?? ScaffoldMessenger.of(context);
   final String message = await c.calibrateFlatField();
-  messenger.showSnackBar(SnackBar(content: Text(message)));
+  shown.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// Advanced, folded away: the smallest span of the automatic scale, with
@@ -951,10 +1023,10 @@ class _Seg<T> extends StatelessWidget {
 
 /// Quarter turns as four segments: 0°, 90°, 180°, 270°.
 class _Turns extends StatelessWidget {
-  const _Turns({required this.value, required this.onSelect});
+  const _Turns({required this.value, this.onSelect});
 
   final int value;
-  final ValueChanged<int> onSelect;
+  final ValueChanged<int>? onSelect;
 
   @override
   Widget build(BuildContext context) => _Seg<int>(

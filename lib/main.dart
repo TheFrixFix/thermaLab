@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app/auto_orientation.dart';
 import 'app/viewer_page.dart';
 import 'capture/capture_service.dart';
 import 'capture/csv_logger.dart';
@@ -10,7 +11,8 @@ import 'probe/probe_controller.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // The thermal view turns on its own (edit mode); the app frame stays put.
+  // The overlays turn on their own; only upside down does the whole app
+  // turn (AutoOrientation).
   SystemChrome.setPreferredOrientations(<DeviceOrientation>[
     DeviceOrientation.portraitUp,
   ]);
@@ -31,14 +33,23 @@ class _T2sThermalAppState extends State<T2sThermalApp> {
   late final CaptureService capture = CaptureService(controller, csv, camera);
   late final OverlayEngine overlay = OverlayEngine(controller, camera);
 
+  /// Started once the preferences are loaded, so a saved Auto rotation off
+  /// is known before the sensor could turn the app.
+  AutoOrientation? orientation;
+
   @override
   void initState() {
     super.initState();
-    controller.loadPreferences().then((_) => controller.autoConnect());
+    controller.loadPreferences().then((_) {
+      if (!mounted) return;
+      orientation = AutoOrientation(controller);
+      controller.autoConnect();
+    });
   }
 
   @override
   void dispose() {
+    orientation?.dispose();
     overlay.dispose();
     camera.dispose();
     capture.dispose();
