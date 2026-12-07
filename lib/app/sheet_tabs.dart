@@ -700,7 +700,12 @@ void _showAbout(BuildContext context, ProbeController c, String? version) {
   );
 }
 
-Future<void> measureLensShading(BuildContext context, ProbeController c) async {
+/// [messenger] shows the result; by default the one around [context].
+Future<void> measureLensShading(
+  BuildContext context,
+  ProbeController c, {
+  ScaffoldMessengerState? messenger,
+}) async {
   final bool? go = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => DisplayTurned(
@@ -728,9 +733,10 @@ Future<void> measureLensShading(BuildContext context, ProbeController c) async {
   );
   if (go != true || !context.mounted) return;
   // Taken now: the sheet may be closed while the camera measures.
-  final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final ScaffoldMessengerState shown =
+      messenger ?? ScaffoldMessenger.of(context);
   final String message = await c.calibrateFlatField();
-  messenger.showSnackBar(SnackBar(content: Text(message)));
+  shown.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// Advanced, folded away: the smallest span of the automatic scale, with

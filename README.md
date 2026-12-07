@@ -117,7 +117,7 @@ The temperature unit also applies to the browser view, the CSV log and the known
 **Orientation** has two separate settings:
 
 - **Image** turns the camera picture in 90° steps to match how the camera is attached, and mirrors it.
-- **Display** turns only the clock, scale, marker labels and the button icons, for holding the phone sideways, like a phone camera app. The picture stays where it is. With *Auto rotation* on (the default) they turn by themselves to stay upright however the phone is held, and so does the settings sheet; upside down the whole app turns. The angles can be picked by hand once *Auto rotation* is off. Photos, videos and the browser get the picture the way the clock and scale read. Turning it during a video keeps the video's picture as it was and turns only the clock, scale and labels in it; turning *Image* during a video adds black bars where the picture no longer fills the frame.
+- **Display** turns only the clock, scale, marker labels and the button icons, for holding the phone sideways, like a phone camera app. The picture stays where it is. With *Auto rotation* on (the default) they turn by themselves to stay upright however the phone is held, and so do the settings sheet, its dialogs, messages and the recording time; upside down the whole app turns. Switching *Auto rotation* off keeps the current orientation; the angles can then be picked by hand. Photos, videos and the browser get the picture the way the clock and scale read. Turning it during a video keeps the video's picture as it was and turns only the clock, scale and labels in it; turning *Image* during a video adds black bars where the picture no longer fills the frame.
 
 ### Measurement points
 

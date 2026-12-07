@@ -73,10 +73,9 @@ class ViewSettings {
   /// Display orientation follows how the phone is held. On by default.
   bool autoViewTurns = true;
 
-  /// Turns of the whole app on the phone: upside down while the display
-  /// orientation follows the phone, where Android turns the app; otherwise
-  /// the app stays portrait and only the overlays turn.
-  int get appTurns => autoViewTurns && viewTurns == 2 ? 2 : 0;
+  /// Turns of the whole app on the phone: upside down Android turns the
+  /// app; sideways it stays portrait and only the overlays turn.
+  int get appTurns => viewTurns == 2 ? 2 : 0;
 
   /// Turns the viewer applies on screen to what is drawn in the reading
   /// orientation, after Android has turned the app by [appTurns].
@@ -299,7 +298,13 @@ class ViewSettings {
         if (value is! bool) return;
         // Starts from what is shown until the sensor reports a tilt, so an
         // old reading (or a phone lying flat) does not turn the display.
+        // Switched off, it keeps what is shown: nothing turns until the user
+        // picks another orientation.
         if (value && !autoViewTurns) _sensedViewTurns = _chosenViewTurns;
+        if (!value && autoViewTurns) {
+          _chosenViewTurns = _sensedViewTurns;
+          await prefs.setInt('viewTurns', _chosenViewTurns);
+        }
         autoViewTurns = value;
         await prefs.setBool('autoViewTurns', value);
       case 'mirror':

@@ -126,7 +126,9 @@ class _ViewerPageState extends State<ViewerPage> {
         ),
       ),
     );
-    if (setUp == true && mounted) await measureLensShading(context, c);
+    if (setUp == true && mounted) {
+      await measureLensShading(context, c, messenger: _messenger.currentState);
+    }
   }
 
   /// Element being dragged while arranging ('clock' or 'scale').
@@ -138,9 +140,14 @@ class _ViewerPageState extends State<ViewerPage> {
   static const double _grabRadius = 32;
   static const double _trashSize = 56;
 
+  /// Shows messages in the area above the toolbar, turned like the sheet
+  /// so they read upright with the phone sideways.
+  final GlobalKey<ScaffoldMessengerState> _messenger =
+      GlobalKey<ScaffoldMessengerState>();
+
   void _toast(String? error, String success) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(error ?? success),
@@ -304,16 +311,36 @@ class _ViewerPageState extends State<ViewerPage> {
                     child: Stack(
                       children: <Widget>[
                         Positioned.fill(child: Center(child: _sceneArea())),
-                        // Turned like the overlays, so it reads upright
-                        // with the phone sideways. Its own overlay keeps
-                        // slider bubbles and tooltips turned with it.
-                        if (!_arranging)
-                          Positioned.fill(
-                            child: RotatedBox(
-                              quarterTurns: c.screenTurns,
-                              child: Overlay.wrap(child: sheet),
+                        // Turned like the overlays, so they read upright
+                        // with the phone sideways: the sheet, with its own
+                        // overlay for slider bubbles and tooltips, and the
+                        // messages, which pass touches through.
+                        Positioned.fill(
+                          child: RotatedBox(
+                            quarterTurns: c.screenTurns,
+                            child: ScaffoldMessenger(
+                              key: _messenger,
+                              child: Stack(
+                                children: <Widget>[
+                                  Positioned.fill(
+                                    child: Overlay.wrap(
+                                      child: _arranging
+                                          ? const SizedBox.shrink()
+                                          : sheet,
+                                    ),
+                                  ),
+                                  const Positioned.fill(
+                                    child: IgnorePointer(
+                                      child: Scaffold(
+                                        backgroundColor: Colors.transparent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
+                        ),
                       ],
                     ),
                   ),
@@ -605,77 +632,96 @@ class _ViewerPageState extends State<ViewerPage> {
       );
     }
 
+    final bool sideways = c.screenTurns.isOdd;
+    final Widget time = Text(
+      '● ${d.inMinutes.toString().padLeft(2, '0')}:'
+      '${(d.inSeconds % 60).toString().padLeft(2, '0')}',
+      style: const TextStyle(
+        color: Colors.redAccent,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+      ),
+    );
+    final Widget mic = Icon(
+      capture.recordingAudio ? Icons.mic : Icons.mic_off,
+      size: 16,
+      color: capture.recordingAudio ? Colors.redAccent : Colors.white38,
+      semanticLabel: capture.recordingAudio ? 'Recording sound' : 'No sound',
+    );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          SizedBox(
-            height: 32,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                if (recording)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Text(
-                        '● ${d.inMinutes.toString().padLeft(2, '0')}:'
-                        '${(d.inSeconds % 60).toString().padLeft(2, '0')}',
-                        style: const TextStyle(
-                          color: Colors.redAccent,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        capture.recordingAudio ? Icons.mic : Icons.mic_off,
-                        size: 16,
-                        color: capture.recordingAudio
-                            ? Colors.redAccent
-                            : Colors.white38,
-                        semanticLabel: capture.recordingAudio
-                            ? 'Recording sound'
-                            : 'No sound',
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      modeLabel('PHOTO', false),
-                      modeLabel('VIDEO', true),
-                    ],
-                  ),
-                // Sound on/off, only in video mode; the microphone
-                // permission is asked for when it is first switched on.
-                if (_videoMode && !recording)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      iconSize: 22,
-                      tooltip: capture.recordAudio
-                          ? 'Sound on: tap to record without sound'
-                          : 'Sound off: tap to record sound',
-                      onPressed: _toggleAudio,
-                      icon: AnimatedRotation(
+          // Sideways the recording time turns like the icons, with the
+          // microphone under it; the strip grows to make room for it.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: SizedBox(
+              height: recording && sideways ? 72 : 32,
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  if (recording && sideways)
+                    SizedBox.square(
+                      dimension: 72,
+                      child: AnimatedRotation(
                         turns: iconTurns,
                         duration: const Duration(milliseconds: 250),
-                        child: Icon(
-                          capture.recordAudio ? Icons.mic : Icons.mic_off,
-                          color: capture.recordAudio ? gold : Colors.white54,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              time,
+                              const SizedBox(height: 4),
+                              mic,
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (recording)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[time, const SizedBox(width: 8), mic],
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        modeLabel('PHOTO', false),
+                        modeLabel('VIDEO', true),
+                      ],
+                    ),
+                  // Sound on/off, only in video mode; the microphone
+                  // permission is asked for when it is first switched on.
+                  if (_videoMode && !recording)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        iconSize: 22,
+                        tooltip: capture.recordAudio
+                            ? 'Sound on: tap to record without sound'
+                            : 'Sound off: tap to record sound',
+                        onPressed: _toggleAudio,
+                        icon: AnimatedRotation(
+                          turns: iconTurns,
+                          duration: const Duration(milliseconds: 250),
+                          child: Icon(
+                            capture.recordAudio ? Icons.mic : Icons.mic_off,
+                            color: capture.recordAudio ? gold : Colors.white54,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           Row(
