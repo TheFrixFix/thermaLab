@@ -162,8 +162,9 @@ class LiveServer {
       return;
     }
     final String? message = await onCommand?.call(decoded);
-    if (message != null)
+    if (message != null) {
       client.sendText(<String, Object>{'c': 'toast', 'msg': message});
+    }
   }
 }
 

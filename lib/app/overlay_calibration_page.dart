@@ -47,8 +47,9 @@ class _OverlayCalibrationPageState extends State<OverlayCalibrationPage> {
   void dispose() {
     camera.mode = _previousMode;
     camera.strength = _previousStrength;
-    if (_result == null)
+    if (_result == null) {
       camera.current = camera.calibrated ?? OverlayAlignment.initial;
+    }
     if (!_previousEnabled) camera.setEnabled(false);
     super.dispose();
   }
