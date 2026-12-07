@@ -832,7 +832,7 @@ function syncControls(h) {
   $('rScaleUnit').hidden = s.scaleStyle !== 'simple';
   setIfIdle($('sAuto'), 'checked', s.autoShutter);
   setIfIdle($('sMirror'), 'checked', !!s.mirror);
-  setIfIdle($('sSharpen'), 'value', s.sharpening || 'light');
+  setIfIdle($('sSharpen'), 'value', s.sharpening || 'medium');
   const csv = h.csv || {};
   setIfIdle($('sCsv'), 'checked', !!csv.enabled);
   if (csv.interval !== undefined) setIfIdle($('sCsvInterval'), 'value', String(csv.interval));

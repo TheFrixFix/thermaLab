@@ -87,9 +87,9 @@ class ViewSettings {
   bool mirror = false;
 
   /// Edge sharpening of the picture, like the camera's own crisp look.
-  /// Light by default: its noise threshold and overshoot limit keep it
+  /// Medium by default: its noise threshold and overshoot limit keep it
   /// close to the measured picture.
-  Sharpening sharpening = Sharpening.light;
+  Sharpening sharpening = Sharpening.medium;
 
   ScaleOptions get scale => (
     fixedScale: fixedScale,
@@ -141,7 +141,7 @@ class ViewSettings {
     sharpening = enumByName(
       Sharpening.values,
       prefs.getString('sharpening'),
-      Sharpening.light,
+      Sharpening.medium,
     );
     viewTurns = prefs.getInt('viewTurns') ?? 0;
     flatFieldEnabled = prefs.getBool('flatFieldEnabled') ?? true;
