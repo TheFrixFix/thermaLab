@@ -742,18 +742,45 @@ class ScenePainter extends CustomPainter {
 
 /// Renders [data] off-screen at [size] (for photos, video and streaming).
 ///
+/// The scene is turned clockwise by [turns] quarter turns. With
+/// [letterbox], a turned scene whose aspect differs from [size] is drawn as
+/// large as fits, centred on black, instead of stretched. A video uses both
+/// to keep the frame size and picture it started with: turning the display
+/// orientation turns only the clock, scale and labels in it, and only a new
+/// image rotation adds black bars.
+///
 /// Draws from a private copy of the thermal image, because the live image
 /// is replaced (and disposed) by the next camera frame while this runs.
-Future<ui.Image> renderScene(SceneData data, Size size) async {
+Future<ui.Image> renderScene(
+  SceneData data,
+  Size size, {
+  int turns = 0,
+  bool letterbox = false,
+}) async {
   final ui.Image own = data.image.clone();
   final OverlayLayer? o = data.overlay;
   final ui.Image? ownOverlay = o?.image.clone();
   try {
     final ui.PictureRecorder recorder = ui.PictureRecorder();
     final Canvas canvas = Canvas(recorder);
+    final bool odd = turns.isOdd;
+    // Aspect of the scene once turned, and the box it fills in [size].
+    final double turned = odd ? 1 / data.aspectRatio : data.aspectRatio;
+    Size box = size;
+    if (letterbox && (turned - size.aspectRatio).abs() > 0.01) {
+      box = turned > size.aspectRatio
+          ? Size(size.width, size.width / turned)
+          : Size(size.height * turned, size.height);
+      canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
+    }
+    final Size inner = odd ? Size(box.height, box.width) : box;
+    canvas
+      ..translate(size.width / 2, size.height / 2)
+      ..rotate(turns % 4 * math.pi / 2)
+      ..translate(-inner.width / 2, -inner.height / 2);
     paintScene(
       canvas,
-      size,
+      inner,
       data.withImage(
         own,
         overlay: o == null

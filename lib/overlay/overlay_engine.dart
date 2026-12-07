@@ -27,7 +27,9 @@ class OverlayEngine {
   bool _tracking = false;
 
   /// Thermal counts resampled into display orientation (rotation and mirror
-  /// as shown on screen), or null without a frame.
+  /// as shown on screen), or null without a frame. Uses the picture's turns
+  /// on the screen, not in the reading orientation: the phone camera does
+  /// not turn with the display orientation either.
   Plane? thermalDisplayPlane() {
     final f = controller.frame;
     final Uint16List? counts = controller.processedCounts;

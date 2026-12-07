@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../render/geometry.dart' as geometry;
 import '../render/palette.dart';
 import '../render/scene_layout.dart';
 import '../t2s/temperature_unit.dart';
@@ -9,8 +11,8 @@ import 'display_agc.dart';
 import 'frame_processor.dart';
 
 /// Display settings (how the picture and its overlays look) and their
-/// preferences. Shared by the settings page, the edit panel and the web
-/// remote through [apply].
+/// preferences. Shared by the settings sheet and the web remote through
+/// [apply].
 class ViewSettings {
   ViewSettings({required this.notify, required this.setAutoShutter});
 
@@ -24,7 +26,8 @@ class ViewSettings {
   DisplaySource displaySource = DisplaySource.temperature;
   Palette palette = Palette.iron;
 
-  /// Clockwise quarter turns applied to the displayed image.
+  /// Clockwise quarter turns of the camera picture on the phone screen,
+  /// set to match how the camera is attached. Turns only the picture.
   int quarterTurns = 1;
 
   /// Smallest temperature span the scale is stretched over, so a
@@ -44,16 +47,30 @@ class ViewSettings {
   double fixedMin = 15;
   double fixedMax = 40;
 
+  /// Limits of the fixed range, and the least it spans: a range whose
+  /// ends meet or cross would not be used (the scale falls back to auto).
+  static const double fixedLimitLow = -20;
+  static const double fixedLimitHigh = 200;
+  static const double fixedMinWidth = 0.5;
+
   /// Unit temperatures are shown and exported in. Settings stay in °C.
   TemperatureUnit temperatureUnit = TemperatureUnit.celsius;
 
   /// Which overlay elements are shown and where clock and scale sit.
   SceneLayout layout = const SceneLayout();
 
-  /// Clockwise quarter turns of the whole display (image, scale, clock and
-  /// markers together) on the phone screen, for portrait or landscape use.
-  /// Photos, videos and the stream keep the reading orientation.
+  /// Display orientation: clockwise quarter turns of the clock, scale,
+  /// marker labels and button icons on the phone screen, for holding the
+  /// phone sideways. The picture stays where [quarterTurns] puts it, like
+  /// the preview of a phone camera app.
   int viewTurns = 0;
+
+  /// Turns of the picture in the reading orientation, the one the overlays
+  /// are upright in. Photos, videos and the stream are drawn this way; the
+  /// screen shows the same drawing turned by [viewTurns], which puts the
+  /// picture back at [quarterTurns].
+  int get pictureTurns =>
+      geometry.pictureTurns(quarterTurns, viewTurns, mirror: mirror);
 
   /// Outline around marker labels: 0 shadow only, 1 normal, 2 thick.
   int labelOutline = 1;
@@ -131,7 +148,10 @@ class ViewSettings {
   }) => <String, Object>{
     'palette': palette.name,
     'quarterTurns': quarterTurns,
+    'pictureTurns': pictureTurns,
     'minSpan': minSpan,
+    'scaleSpeed': scaleSpeed.name,
+    'numberRate': numberRate,
     'fixedScale': fixedScale,
     'fixedMin': fixedMin,
     'fixedMax': fixedMax,
@@ -169,20 +189,35 @@ class ViewSettings {
         if (v == null) return;
         minSpan = v.clamp(0, 50).toDouble();
         await prefs.setDouble('minSpan', minSpan);
+      case 'scaleSpeed':
+        await setScaleSpeed(enumByName(ScaleSpeed.values, value, scaleSpeed));
+        return;
+      case 'numberRate':
+        final double? v = asDouble();
+        if (v != null) await setNumberRate(v.clamp(0.5, 10).toDouble());
+        return;
       case 'fixedScale':
         if (value is! bool) return;
         fixedScale = value;
         await prefs.setBool('fixedScale', value);
       case 'fixedMin':
         final double? v = asDouble();
-        if (v == null) return;
-        fixedMin = v;
-        await prefs.setDouble('fixedMin', v);
+        if (v == null || !v.isFinite) return;
+        // Stays below the upper end, which the web remote cannot see while
+        // a number is typed.
+        fixedMin = math.max(
+          fixedLimitLow,
+          math.min(v, fixedMax - fixedMinWidth),
+        );
+        await prefs.setDouble('fixedMin', fixedMin);
       case 'fixedMax':
         final double? v = asDouble();
-        if (v == null) return;
-        fixedMax = v;
-        await prefs.setDouble('fixedMax', v);
+        if (v == null || !v.isFinite) return;
+        fixedMax = math.min(
+          fixedLimitHigh,
+          math.max(v, fixedMin + fixedMinWidth),
+        );
+        await prefs.setDouble('fixedMax', fixedMax);
       case 'temperatureUnit':
         temperatureUnit = enumByName(
           TemperatureUnit.values,

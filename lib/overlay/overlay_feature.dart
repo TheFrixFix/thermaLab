@@ -6,5 +6,7 @@
 /// Notes for picking it up again: the thermal lens has a fairly wide field
 /// of view, so the calibration search should not allow strong zoom (small
 /// matches), otherwise it latches onto close-ups of things that are not
-/// there; process camera frames off the UI isolate.
+/// there; process camera frames off the UI isolate. The scene draws the
+/// overlay unturned, so it only lines up at display orientation 0°; turn it
+/// by the display orientation before enabling the feature again.
 const bool kCameraOverlayEnabled = false;

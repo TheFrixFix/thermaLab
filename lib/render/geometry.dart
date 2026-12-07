@@ -31,3 +31,12 @@
     _ => (a, b),
   };
 }
+
+/// Turns of the picture in the reading orientation, the one in which the
+/// clock, scale and labels are upright, given the picture's turns on the
+/// screen ([imageTurns]) and the display orientation ([displayTurns]).
+/// Turning the reading-orientation drawing by [displayTurns] puts the
+/// picture back at [imageTurns]. A mirrored picture is turned the other way
+/// round, since mirroring reverses the direction of a turn.
+int pictureTurns(int imageTurns, int displayTurns, {bool mirror = false}) =>
+    (mirror ? imageTurns + displayTurns : imageTurns - displayTurns) % 4;

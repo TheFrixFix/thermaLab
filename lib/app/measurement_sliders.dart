@@ -2,46 +2,35 @@ import 'package:flutter/material.dart';
 
 import '../probe/probe_controller.dart';
 import '../t2s/t2s_frame.dart' show CameraFamily;
+import 'settings_sheet.dart';
 
 /// Emissivity, surroundings and air the temperatures are corrected for,
-/// for every camera; opened from the settings page.
-class MeasurementPage extends StatelessWidget {
-  const MeasurementPage({super.key, required this.controller});
+/// for every camera: the items of the Corrections page in the settings
+/// sheet's Camera tab.
+List<Widget> measurementItems(ProbeController c) => <Widget>[
+  Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+    child: Text(
+      'Temperatures are corrected for these values'
+      '${c.family == CameraFamily.xtherm ? ', which are saved in the camera' : ''}. '
+      'Emissivity matters most for objects much warmer or colder than '
+      'their surroundings.',
+      style: const TextStyle(fontSize: 12.5, color: Colors.white54),
+    ),
+  ),
+  for (final _Slider s in _sliders) _Tile(c, s),
+  ListTile(
+    title: const Text('Reset to defaults'),
+    leading: const Icon(Icons.restart_alt),
+    onTap: c.resetMeasurement,
+  ),
+];
 
-  final ProbeController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final ProbeController c = controller;
-    return ListenableBuilder(
-      listenable: c,
-      builder: (BuildContext context, _) => Scaffold(
-        appBar: AppBar(title: const Text('Measurement')),
-        body: ListView(
-          children: <Widget>[
-            ListTile(
-              subtitle: Text(
-                'Temperatures are corrected for these values'
-                '${c.family == CameraFamily.xtherm ? ', which are saved in the camera' : ''}. '
-                'Emissivity matters most for objects much warmer or colder '
-                'than their surroundings.',
-              ),
-            ),
-            if (c.measurementValues.isEmpty)
-              const ListTile(title: Text('Waiting for the camera'))
-            else ...<Widget>[
-              for (final _Slider s in _sliders) _Tile(c, s),
-              ListTile(
-                title: const Text('Reset to defaults'),
-                leading: const Icon(Icons.restart_alt),
-                onTap: c.resetMeasurement,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+/// One line for the Camera tab: emissivity and distance.
+String measurementSummary(ProbeController c) {
+  final Map<MeasurementParam, double> v = c.measurementValues;
+  return 'Emissivity ${v[MeasurementParam.emissivity]!.toStringAsFixed(2)}, '
+      'distance ${v[MeasurementParam.distance]!.toStringAsFixed(2)} m';
 }
 
 /// Slider for one value. A temperature ([format] null) is given in °C and
@@ -49,8 +38,6 @@ class MeasurementPage extends StatelessWidget {
 typedef _Slider = ({
   MeasurementParam prop,
   String label,
-  double min,
-  double max,
   int divisions,
   String Function(double)? format,
 });
@@ -63,47 +50,37 @@ const List<_Slider> _sliders = <_Slider>[
   (
     prop: MeasurementParam.emissivity,
     label: 'Emissivity',
-    min: 0.1,
-    max: 1,
     divisions: 90,
     format: _fraction,
   ),
   (
     prop: MeasurementParam.distance,
     label: 'Distance',
-    min: 0,
-    max: 20,
     divisions: 80,
     format: _metres,
   ),
   (
     prop: MeasurementParam.reflectedTemp,
     label: 'Reflected temperature',
-    min: -20,
-    max: 100,
     divisions: 0,
     format: null,
   ),
   (
     prop: MeasurementParam.airTemp,
     label: 'Air temperature',
-    min: -20,
-    max: 60,
     divisions: 0,
     format: null,
   ),
   (
     prop: MeasurementParam.humidity,
     label: 'Air humidity',
-    min: 0,
-    max: 1,
     divisions: 20,
     format: _percent,
   ),
 ];
 
 /// Label with the value, and a slider that applies the new value when
-/// released.
+/// released. Dragging it lets the picture show through the sheet.
 class _Tile extends StatelessWidget {
   const _Tile(this.c, this.s);
 
@@ -122,8 +99,14 @@ class _Tile extends StatelessWidget {
     final String Function(double) format =
         s.format ??
         (double v) => '${v.toStringAsFixed(0)} ${c.temperatureUnit.symbol}';
-    final double min = show(s.min).roundToDouble();
-    final double max = show(s.max).roundToDouble();
+    // Temperatures in whole steps of the shown unit; other ranges as given
+    // (rounding would move emissivity's lower end from 0.1 to 0).
+    final double min = temperature
+        ? show(s.prop.min).roundToDouble()
+        : s.prop.min;
+    final double max = temperature
+        ? show(s.prop.max).roundToDouble()
+        : s.prop.max;
     // Xtherm cameras store the distance in whole metres.
     final int divisions =
         temperature ||
@@ -143,7 +126,11 @@ class _Tile extends StatelessWidget {
           label: format(v),
           onChanged: (double x) =>
               c.setMeasurementValue(s.prop, store(x), commit: false),
-          onChangeEnd: (double x) => c.setMeasurementValue(s.prop, store(x)),
+          onChangeStart: (_) => peekStart(context),
+          onChangeEnd: (double x) {
+            peekEnd(context);
+            c.setMeasurementValue(s.prop, store(x));
+          },
         ),
       ],
     );

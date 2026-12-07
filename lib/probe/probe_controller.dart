@@ -126,6 +126,17 @@ class ProbeController extends ChangeNotifier {
   /// listen to this instead of to every state change.
   final ValueNotifier<int> frameTick = ValueNotifier<int>(0);
 
+  /// Incremented on every change except a new frame: settings, connection,
+  /// busy flag, status. The settings sheet listens to this, so it is not
+  /// rebuilt for every frame.
+  final ValueNotifier<int> stateTick = ValueNotifier<int>(0);
+
+  @override
+  void notifyListeners() {
+    stateTick.value++;
+    super.notifyListeners();
+  }
+
   int _ticksAtLastStats = 0;
   bool _rendering = false;
 
@@ -313,6 +324,7 @@ class ProbeController extends ChangeNotifier {
   TemperatureUnit get temperatureUnit => _view.temperatureUnit;
   SceneLayout get layout => _view.layout;
   int get viewTurns => _view.viewTurns;
+  int get pictureTurns => _view.pictureTurns;
   int get labelOutline => _view.labelOutline;
   ScaleStyle get scaleStyle => _view.scaleStyle;
   ScaleUnit get scaleUnit => _view.scaleUnit;
@@ -563,7 +575,9 @@ class ProbeController extends ChangeNotifier {
         image = img;
         _rendering = false;
         frameTick.value++;
-        notifyListeners();
+        // A new frame only; skips stateTick.
+        super.notifyListeners();
+        _measurement.checkFrame();
       },
     );
   }
@@ -575,6 +589,7 @@ class ProbeController extends ChangeNotifier {
   @override
   void dispose() {
     frameTick.dispose();
+    stateTick.dispose();
     _connection.stopPolling();
     _deviceEventsSub?.cancel();
     _streamErrorSub?.cancel();

@@ -60,7 +60,7 @@ Keep an offline backup of the keystore and its passwords as well: if the key is 
 
 ## Versioning and releases
 
-The version is set in one place, the version line of `pubspec.yaml`, as MAJOR.MINOR.PATCH+BUILD. Gradle takes Android's versionName and versionCode from it, and the app reads them from the installed package at runtime (Settings → About, diagnostics report), so nothing else needs editing.
+The version is set in one place, the version line of `pubspec.yaml`, as MAJOR.MINOR.PATCH+BUILD. Gradle takes Android's versionName and versionCode from it, and the app reads them from the installed package at runtime (Settings › More › About, diagnostics report), so nothing else needs editing.
 
 Which number goes up depends on what users notice:
 
