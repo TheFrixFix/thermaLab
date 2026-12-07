@@ -21,7 +21,13 @@ Plane scene(int w, int h) {
 
 /// Cuts the region (cx, cy, width as fractions) out of [cam] and scales it
 /// to a 192x256 "thermal" picture, optionally mirrored.
-Plane crop(Plane cam, double cx, double cy, double width, {bool mirror = false}) {
+Plane crop(
+  Plane cam,
+  double cx,
+  double cy,
+  double width, {
+  bool mirror = false,
+}) {
   const int tw = 192;
   const int th = 256;
   final double w = width * cam.width;

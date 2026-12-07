@@ -496,10 +496,7 @@ class _TemperatureSettings extends StatelessWidget {
                 'fixedMin',
                 unit.toCelsius(v.start.roundToDouble()),
               );
-              c.applySetting(
-                'fixedMax',
-                unit.toCelsius(v.end.roundToDouble()),
-              );
+              c.applySetting('fixedMax', unit.toCelsius(v.end.roundToDouble()));
             },
           ),
         ListTile(

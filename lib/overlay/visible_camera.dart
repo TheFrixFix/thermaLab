@@ -265,14 +265,26 @@ class VisibleCamera extends ChangeNotifier {
       notifyListeners();
     }
 
-    ui.decodeImageFromPixels(greyRgba, outWidth, outHeight, ui.PixelFormat.rgba8888, (ui.Image i) {
-      newGrey = i;
-      done();
-    });
-    ui.decodeImageFromPixels(edgeRgba, outWidth, outHeight, ui.PixelFormat.rgba8888, (ui.Image i) {
-      newEdges = i;
-      done();
-    });
+    ui.decodeImageFromPixels(
+      greyRgba,
+      outWidth,
+      outHeight,
+      ui.PixelFormat.rgba8888,
+      (ui.Image i) {
+        newGrey = i;
+        done();
+      },
+    );
+    ui.decodeImageFromPixels(
+      edgeRgba,
+      outWidth,
+      outHeight,
+      ui.PixelFormat.rgba8888,
+      (ui.Image i) {
+        newEdges = i;
+        done();
+      },
+    );
   }
 
   @override

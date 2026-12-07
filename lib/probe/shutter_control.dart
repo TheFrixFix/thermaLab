@@ -141,8 +141,10 @@ class ShutterControl {
     final double noise = pixelNoise(f);
     final HardwareRevision rev = revisionFromNoise(noise);
     state.settings = state.settings.copyWith(revision: rev);
-    state.log('Revision ${rev.name} detected (pixel-to-pixel noise '
-        '${noise.toStringAsFixed(1)} counts)');
+    state.log(
+      'Revision ${rev.name} detected (pixel-to-pixel noise '
+      '${noise.toStringAsFixed(1)} counts)',
+    );
   }
 
   /// First correction after connecting an Xtherm camera: V2 frames are
@@ -164,8 +166,9 @@ class ShutterControl {
   bool handleFrame(T2sFrame f) {
     // While the shutter is closed the picture shows only the shutter; keep
     // the last image on screen like commercial cameras do.
-    if (_holdShutter || _shutterReleased.isRunning &&
-        _shutterReleased.elapsed < const Duration(milliseconds: 800)) {
+    if (_holdShutter ||
+        _shutterReleased.isRunning &&
+            _shutterReleased.elapsed < const Duration(milliseconds: 800)) {
       return false;
     }
     _shutterReleased.stop();
@@ -231,12 +234,17 @@ class ShutterControl {
         if (previous != null) {
           change = blockStdDev(_diff(f.counts, previous), f.width, f.height);
         }
-        final double vsOpen =
-            blockStdDev(_diff(f.counts, open.counts), f.width, f.height);
-        debugPrint('[probe]   t=${settle.elapsedMilliseconds} ms '
-            'change=${change.toStringAsFixed(1)} '
-            'vsOpen=${vsOpen.toStringAsFixed(1)} '
-            'mean=${countsMean(f.counts).toStringAsFixed(1)}');
+        final double vsOpen = blockStdDev(
+          _diff(f.counts, open.counts),
+          f.width,
+          f.height,
+        );
+        debugPrint(
+          '[probe]   t=${settle.elapsedMilliseconds} ms '
+          'change=${change.toStringAsFixed(1)} '
+          'vsOpen=${vsOpen.toStringAsFixed(1)} '
+          'mean=${countsMean(f.counts).toStringAsFixed(1)}',
+        );
         previous = f.counts;
         final bool still = change.isFinite && change < 4.0;
         stable = settle.elapsedMilliseconds > 600 && still ? stable + 1 : 0;
@@ -250,15 +258,16 @@ class ShutterControl {
       );
       final double meanShift =
           countsMean(closed.counts) - countsMean(open.counts);
-      state.log('Shutter ${stable >= 3 ? 'settled' : 'NOT settled'} after '
-          '${settle.elapsedMilliseconds} ms; closed vs open: structure '
-          '${vsOpen.toStringAsFixed(1)}, mean shift '
-          '${meanShift.toStringAsFixed(1)}');
+      state.log(
+        'Shutter ${stable >= 3 ? 'settled' : 'NOT settled'} after '
+        '${settle.elapsedMilliseconds} ms; closed vs open: structure '
+        '${vsOpen.toStringAsFixed(1)}, mean shift '
+        '${meanShift.toStringAsFixed(1)}',
+      );
 
       final List<Uint16List> refs = <Uint16List>[];
       final Stopwatch collect = Stopwatch()..start();
-      while (refs.length < 15 &&
-          collect.elapsed < const Duration(seconds: 5)) {
+      while (refs.length < 15 && collect.elapsed < const Duration(seconds: 5)) {
         await Future<void>.delayed(const Duration(milliseconds: 30));
         final T2sFrame? f = connection.frame;
         if (f == null) continue;
@@ -266,8 +275,10 @@ class ShutterControl {
         refs.add(f.counts);
       }
       if (refs.length < 5) {
-        state.log('Shutter correction failed: only ${refs.length} frames '
-            'in ${collect.elapsedMilliseconds} ms');
+        state.log(
+          'Shutter correction failed: only ${refs.length} frames '
+          'in ${collect.elapsedMilliseconds} ms',
+        );
         return;
       }
       correction = ShutterCorrection.fromFrames(
@@ -279,9 +290,11 @@ class ShutterControl {
       _correctionAge
         ..reset()
         ..start();
-      state.log('Reference from ${refs.length} frames, mean '
-          '${correction!.referenceMean.toStringAsFixed(1)}, '
-          '${correction!.deadPixels.length} dead pixels');
+      state.log(
+        'Reference from ${refs.length} frames, mean '
+        '${correction!.referenceMean.toStringAsFixed(1)}, '
+        '${correction!.deadPixels.length} dead pixels',
+      );
     } catch (e) {
       state.log('Shutter correction failed: $e');
     } finally {
@@ -340,7 +353,9 @@ class ShutterControl {
     // fast; never click the shutter more often than this.
     final bool tooSoon = _correctionAge.elapsed < minReNucInterval;
     if (!tooSoon && (fpaMoved || tooOld)) {
-      state.log('Auto shutter correction (${fpaMoved ? 'sensor ${_correctionFpa.toStringAsFixed(2)} → ${fpa.toStringAsFixed(2)} °C' : 'after ${_correctionAge.elapsed.inSeconds} s'})');
+      state.log(
+        'Auto shutter correction (${fpaMoved ? 'sensor ${_correctionFpa.toStringAsFixed(2)} → ${fpa.toStringAsFixed(2)} °C' : 'after ${_correctionAge.elapsed.inSeconds} s'})',
+      );
       unawaited(runShutterCorrection());
     }
   }

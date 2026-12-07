@@ -19,10 +19,9 @@ void main() {
 
   test('partial updates from the browser keep the other values', () {
     const SceneLayout base = SceneLayout(clockPos: Offset(1, 0));
-    final SceneLayout l = SceneLayout.fromJson(
-      <String, dynamic>{'showColdest': false},
-      base,
-    );
+    final SceneLayout l = SceneLayout.fromJson(<String, dynamic>{
+      'showColdest': false,
+    }, base);
     expect(l.showColdest, isFalse);
     expect(l.showCentre, isTrue);
     expect(l.clockPos, const Offset(1, 0));
@@ -37,8 +36,14 @@ void main() {
       enumByName(ScaleUnit.values, 'inPills', ScaleUnit.side),
       ScaleUnit.inPills,
     );
-    expect(enumByName(ScaleUnit.values, 'bogus', ScaleUnit.side), ScaleUnit.side);
-    expect(enumByName(ScaleUnit.values, null, ScaleUnit.above), ScaleUnit.above);
+    expect(
+      enumByName(ScaleUnit.values, 'bogus', ScaleUnit.side),
+      ScaleUnit.side,
+    );
+    expect(
+      enumByName(ScaleUnit.values, null, ScaleUnit.above),
+      ScaleUnit.above,
+    );
   });
 
   test('the former timestamp corners map to positions', () {

@@ -39,10 +39,10 @@ class Palette {
     (1.00, Color(0xFFFFFFFF)),
   ]);
 
-  static final Palette whiteHot = fromStops('White hot', const <(double, Color)>[
-    (0.0, Color(0xFF000000)),
-    (1.0, Color(0xFFFFFFFF)),
-  ]);
+  static final Palette whiteHot = fromStops(
+    'White hot',
+    const <(double, Color)>[(0.0, Color(0xFF000000)), (1.0, Color(0xFFFFFFFF))],
+  );
 
   static final Palette rainbow = fromStops('Rainbow', const <(double, Color)>[
     (0.00, Color(0xFF000080)),

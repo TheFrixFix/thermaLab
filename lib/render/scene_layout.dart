@@ -68,8 +68,14 @@ class SceneLayout {
       showCentre: b('showCentre', base.showCentre),
       showHottest: b('showHottest', base.showHottest),
       showColdest: b('showColdest', base.showColdest),
-      clockPos: Offset(n('clockX', base.clockPos.dx), n('clockY', base.clockPos.dy)),
-      scalePos: Offset(n('scaleX', base.scalePos.dx), n('scaleY', base.scalePos.dy)),
+      clockPos: Offset(
+        n('clockX', base.clockPos.dx),
+        n('clockY', base.clockPos.dy),
+      ),
+      scalePos: Offset(
+        n('scaleX', base.scalePos.dx),
+        n('scaleY', base.scalePos.dy),
+      ),
     );
   }
 

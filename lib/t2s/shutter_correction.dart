@@ -97,7 +97,11 @@ class ShutterCorrection {
       for (int dx = -1; dx <= 1; dx++) {
         final int x = x0 + dx;
         final int y = y0 + dy;
-        if ((dx == 0 && dy == 0) || x < 0 || y < 0 || x >= width || y >= height) {
+        if ((dx == 0 && dy == 0) ||
+            x < 0 ||
+            y < 0 ||
+            x >= width ||
+            y >= height) {
           continue;
         }
         final int j = y * width + x;
@@ -136,7 +140,8 @@ double blockStdDev(List<int> counts, int width, int height, {int block = 16}) {
     }
   }
   if (means.isEmpty) return double.nan;
-  final double mean = means.reduce((double a, double b) => a + b) / means.length;
+  final double mean =
+      means.reduce((double a, double b) => a + b) / means.length;
   double sq = 0;
   for (final double m in means) {
     sq += (m - mean) * (m - mean);

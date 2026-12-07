@@ -49,8 +49,9 @@ class CsvLogger extends ChangeNotifier {
   int get tableRows => _rowData.length;
 
   /// Rows starting at [from], as JSON-ready maps.
-  List<Map<String, Object?>> rowsFrom(int from) =>
-      from >= _rowData.length ? const <Map<String, Object?>>[] : _rowData.sublist(math.max(0, from));
+  List<Map<String, Object?>> rowsFrom(int from) => from >= _rowData.length
+      ? const <Map<String, Object?>>[]
+      : _rowData.sublist(math.max(0, from));
   IOSink? _sink;
   Timer? _timer;
   String? _pointSignature;
@@ -148,7 +149,8 @@ class CsvLogger extends ChangeNotifier {
     await dir.create(recursive: true);
     final DateTime now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    final String stamp = '${now.year}${two(now.month)}${two(now.day)}_'
+    final String stamp =
+        '${now.year}${two(now.month)}${two(now.day)}_'
         '${two(now.hour)}${two(now.minute)}${two(now.second)}';
     _file = File('${dir.path}/thermal_$stamp.csv');
     _rowData = <Map<String, Object?>>[];
@@ -161,9 +163,11 @@ class CsvLogger extends ChangeNotifier {
       ..writeln('# thermaLab temperature log, ${controller.cameraName}')
       ..writeln('# started ${formatTimestamp(now)}')
       ..writeln('# interval_s ${interval.toStringAsFixed(1)}')
-      ..writeln('# point positions are sensor pixels'
-          '${f == null ? '' : ' (x 0..${f.width - 1}, y 0..${f.height - 1})'}'
-          ', unrotated camera orientation');
+      ..writeln(
+        '# point positions are sensor pixels'
+        '${f == null ? '' : ' (x 0..${f.width - 1}, y 0..${f.height - 1})'}'
+        ', unrotated camera orientation',
+      );
   }
 
   void _writeRow() {
@@ -172,27 +176,25 @@ class CsvLogger extends ChangeNotifier {
     if (sink == null || s == null) return;
     final List<MeasurePoint> points = controller.measurePoints;
     final TemperatureUnit unit = controller.temperatureUnit;
-    final String signature = '${unit.name}|${points
-        .map((MeasurePoint p) => '${p.id}:${p.x},${p.y}')
-        .join(';')}';
+    final String signature =
+        '${unit.name}|${points.map((MeasurePoint p) => '${p.id}:${p.x},${p.y}').join(';')}';
     if (signature != _pointSignature) {
       _pointSignature = signature;
       sink.writeln(
-        '# points: ${points.isEmpty ? 'none' : <String>[
-                for (int i = 0; i < points.length; i++)
-                  'P${i + 1}=(${points[i].x},${points[i].y})',
-              ].join(' ')}',
+        '# points: ${points.isEmpty ? 'none' : <String>[for (int i = 0; i < points.length; i++) 'P${i + 1}=(${points[i].x},${points[i].y})'].join(' ')}',
       );
       sink.writeln('# temperatures in ${unit.longName}, empty = no value');
       final String u = unit.letter;
-      sink.writeln(<String>[
-        'time',
-        'elapsed_s',
-        'hottest_$u',
-        'coldest_$u',
-        'centre_$u',
-        for (int i = 0; i < points.length; i++) 'P${i + 1}_$u',
-      ].join(','));
+      sink.writeln(
+        <String>[
+          'time',
+          'elapsed_s',
+          'hottest_$u',
+          'coldest_$u',
+          'centre_$u',
+          for (int i = 0; i < points.length; i++) 'P${i + 1}_$u',
+        ].join(','),
+      );
     }
     String t(double? v) =>
         v == null || v.isNaN ? '' : unit.fromCelsius(v).toStringAsFixed(2);
@@ -211,14 +213,17 @@ class CsvLogger extends ChangeNotifier {
           'P${i + 1}': num2(controller.temperatureAt(points[i].x, points[i].y)),
       },
     });
-    sink.writeln(<String>[
-      formatTimestamp(now),
-      (now.difference(_started!).inMilliseconds / 1000).toStringAsFixed(1),
-      t(s.maxTemp),
-      t(s.minTemp),
-      t(s.centerTemp),
-      for (final MeasurePoint p in points) t(controller.temperatureAt(p.x, p.y)),
-    ].join(','));
+    sink.writeln(
+      <String>[
+        formatTimestamp(now),
+        (now.difference(_started!).inMilliseconds / 1000).toStringAsFixed(1),
+        t(s.maxTemp),
+        t(s.minTemp),
+        t(s.centerTemp),
+        for (final MeasurePoint p in points)
+          t(controller.temperatureAt(p.x, p.y)),
+      ].join(','),
+    );
     rows++;
     notifyListeners();
   }

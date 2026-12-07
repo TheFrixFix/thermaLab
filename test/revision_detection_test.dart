@@ -34,10 +34,7 @@ void main() {
   });
 
   test('the threshold is exclusive', () {
-    expect(
-      pixelNoise(frame((int x, int y) => 9000 + (x.isOdd ? 40 : 0))),
-      40,
-    );
+    expect(pixelNoise(frame((int x, int y) => 9000 + (x.isOdd ? 40 : 0))), 40);
     expect(revisionFromNoise(40), HardwareRevision.v1);
     expect(revisionFromNoise(40.01), HardwareRevision.v2);
   });
@@ -45,7 +42,9 @@ void main() {
   test('only every second row counts, starting at the first', () {
     // Wild odd rows, calm even rows.
     expect(
-      pixelNoise(frame((int x, int y) => 9000 + (y.isOdd && x.isOdd ? 500 : 0))),
+      pixelNoise(
+        frame((int x, int y) => 9000 + (y.isOdd && x.isOdd ? 500 : 0)),
+      ),
       0,
     );
     // A gradient along x: neighbours differ by 1 everywhere.

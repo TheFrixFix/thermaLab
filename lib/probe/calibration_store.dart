@@ -60,7 +60,9 @@ class CalibrationStore {
     flatField = FlatField.fromCoefficients(
       (m['w'] as num).toInt(),
       (m['h'] as num).toInt(),
-      <double>[for (final Object? v in m['c'] as List<dynamic>) (v! as num).toDouble()],
+      <double>[
+        for (final Object? v in m['c'] as List<dynamic>) (v! as num).toDouble(),
+      ],
     );
     state.log('Loaded lens shading correction');
   }
@@ -115,14 +117,18 @@ class CalibrationStore {
       final Uint16List? processedCounts = processor.processedCounts;
       String size = '${ff.maxOffset.toStringAsFixed(0)} counts';
       if (t != null && processedCounts != null) {
-        final int centre =
-            spotCount(processedCounts, f.width, f.height, (f.width ~/ 2, f.height ~/ 2));
+        final int centre = spotCount(processedCounts, f.width, f.height, (
+          f.width ~/ 2,
+          f.height ~/ 2,
+        ));
         final double dT =
             (t.lookup(centre + ff.maxOffset.round()) - t.lookup(centre)).abs();
         if (dT.isFinite) size = unit.formatSpan(dT);
       }
-      state.log('Lens shading measured from ${frames.length} frames, '
-          'largest correction $size');
+      state.log(
+        'Lens shading measured from ${frames.length} frames, '
+        'largest correction $size',
+      );
       return 'Lens shading corrected (up to $size at the edges)';
     } finally {
       state.busy = false;
@@ -143,8 +149,10 @@ class CalibrationStore {
       final Map<String, dynamic> m = jsonDecode(json) as Map<String, dynamic>;
       shutterOffset = (m['shutterOffset'] as num?)?.toDouble() ?? 0;
       userOffset = (m['userOffset'] as num?)?.toDouble() ?? 0;
-      state.log('Loaded calibration: shutterOffset=$shutterOffset '
-          'userOffset=$userOffset');
+      state.log(
+        'Loaded calibration: shutterOffset=$shutterOffset '
+        'userOffset=$userOffset',
+      );
     }
     state.settings = state.settings.copyWith(
       shutterOffset: shutterOffset,
@@ -181,25 +189,36 @@ class CalibrationStore {
         targetCelsius: knownCelsius,
       );
       if (solved == null) {
-        state.log('Calibration failed: model gives no value (NaN). '
-            'Write default parameters first.');
+        state.log(
+          'Calibration failed: model gives no value (NaN). '
+          'Write default parameters first.',
+        );
         return;
       }
-      state.settings =
-          state.settings.copyWith(shutterOffset: solved, userOffset: 0);
-      state.log('Calibrated: shutterOffset=${solved.toStringAsFixed(2)} '
-          'for ${knownCelsius.toStringAsFixed(1)} °C at $at');
+      state.settings = state.settings.copyWith(
+        shutterOffset: solved,
+        userOffset: 0,
+      );
+      state.log(
+        'Calibrated: shutterOffset=${solved.toStringAsFixed(2)} '
+        'for ${knownCelsius.toStringAsFixed(1)} °C at $at',
+      );
     } else {
-      final TemperatureTable t =
-          tableFor(f, state.settings.copyWith(userOffset: 0));
+      final TemperatureTable t = tableFor(
+        f,
+        state.settings.copyWith(userOffset: 0),
+      );
       final double current = t.lookup(count);
       if (current.isNaN) {
         state.log('Calibration failed: model gives no value (NaN).');
         return;
       }
-      state.settings =
-          state.settings.copyWith(userOffset: knownCelsius - current);
-      state.log('Calibrated: userOffset=${state.settings.userOffset.toStringAsFixed(2)}');
+      state.settings = state.settings.copyWith(
+        userOffset: knownCelsius - current,
+      );
+      state.log(
+        'Calibrated: userOffset=${state.settings.userOffset.toStringAsFixed(2)}',
+      );
     }
     await _saveCalibration();
     state.notify();

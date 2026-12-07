@@ -274,9 +274,7 @@ class _Swatch extends StatelessWidget {
   Widget build(BuildContext context) {
     Color at(int i) {
       final int v = palette.rgba[i];
-      return Color(
-        (v & 0xFF00FF00) | ((v & 0xFF) << 16) | ((v >> 16) & 0xFF),
-      );
+      return Color((v & 0xFF00FF00) | ((v & 0xFF) << 16) | ((v >> 16) & 0xFF));
     }
 
     return Container(

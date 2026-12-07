@@ -80,8 +80,7 @@ Future<void> exportDiagnostics(ProbeController c) async {
               'shutterTempUsed': t.shutterTemp,
               'nanCount': t.nanCount,
               'samples': <String, double>{
-                for (int c = 0; c < kTableSize; c += 1024)
-                  '$c': t.values[c],
+                for (int c = 0; c < kTableSize; c += 1024) '$c': t.values[c],
               },
             },
       'stats': s == null

@@ -47,7 +47,8 @@ class _OverlayCalibrationPageState extends State<OverlayCalibrationPage> {
   void dispose() {
     camera.mode = _previousMode;
     camera.strength = _previousStrength;
-    if (_result == null) camera.current = camera.calibrated ?? OverlayAlignment.initial;
+    if (_result == null)
+      camera.current = camera.calibrated ?? OverlayAlignment.initial;
     if (!_previousEnabled) camera.setEnabled(false);
     super.dispose();
   }
@@ -63,15 +64,17 @@ class _OverlayCalibrationPageState extends State<OverlayCalibrationPage> {
       _busy = false;
       _result = a;
       if (a == null) {
-        _message = 'No usable picture yet. Wait for both cameras and try again.';
+        _message =
+            'No usable picture yet. Wait for both cameras and try again.';
       } else {
         camera.current = a;
         final String quality = a.score > 0.5
             ? 'good'
             : a.score > 0.3
-                ? 'fair'
-                : 'weak - aim at something with clearer edges';
-        _message = 'Match ${(a.score * 100).round()} % ($quality). '
+            ? 'fair'
+            : 'weak - aim at something with clearer edges';
+        _message =
+            'Match ${(a.score * 100).round()} % ($quality). '
             'Thermal field = ${(a.width * 100).round()} % of the camera width.'
             '${a.mirrored ? '\nThe thermal image looks mirrored.' : ''}';
       }

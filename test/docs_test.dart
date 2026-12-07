@@ -41,12 +41,11 @@ const List<String> _repoRoots = <String>[
 ];
 
 List<File> _docFiles() => <File>[
-      File('AGENTS.md'),
-      ...Directory('docs')
-          .listSync()
-          .whereType<File>()
-          .where((File f) => f.path.endsWith('.md')),
-    ];
+  File('AGENTS.md'),
+  ...Directory(
+    'docs',
+  ).listSync().whereType<File>().where((File f) => f.path.endsWith('.md')),
+];
 
 String _ext(String path) {
   final int dot = path.lastIndexOf('.');
@@ -59,7 +58,10 @@ Iterable<File> _filesIn(String dir) => Directory(dir)
     .listSync(recursive: true)
     .whereType<File>()
     // Skip build output and other generated folders inside packages.
-    .where((File f) => !f.path.contains(RegExp(r'[/\\](build|\.cxx|\.dart_tool)[/\\]')));
+    .where(
+      (File f) =>
+          !f.path.contains(RegExp(r'[/\\](build|\.cxx|\.dart_tool)[/\\]')),
+    );
 
 Iterable<String> _codeSpans(String text) =>
     RegExp(r'`([^`\n]+)`').allMatches(text).map((Match m) => m.group(1)!);
@@ -74,8 +76,11 @@ void main() {
               !map.contains(_basename(f.path)))
             f.path,
     ];
-    expect(missing, isEmpty,
-        reason: 'Add these files to the table in docs/architecture.md');
+    expect(
+      missing,
+      isEmpty,
+      reason: 'Add these files to the table in docs/architecture.md',
+    );
   });
 
   test('paths named in the docs exist', () {
@@ -128,9 +133,9 @@ void main() {
     for (final File doc in _docFiles()) {
       for (final String span in _codeSpans(doc.readAsStringSync())) {
         // CamelCase type names (ProbeController) and calls (buildScene()).
-        final RegExpMatch? m =
-            RegExp(r'^([A-Z][A-Za-z0-9]+|[a-z][A-Za-z0-9]*\(\))$')
-                .firstMatch(span);
+        final RegExpMatch? m = RegExp(
+          r'^([A-Z][A-Za-z0-9]+|[a-z][A-Za-z0-9]*\(\))$',
+        ).firstMatch(span);
         if (m == null) continue;
         final String name = span.replaceAll('()', '');
         if (!RegExp('\\b${RegExp.escape(name)}\\b').hasMatch(source)) {

@@ -25,7 +25,9 @@ class Plane {
     final double sx = width / w;
     final double sy = height / h;
     for (int y = 0; y < h; y++) {
-      final double fy = math.min((y + 0.5) * sy - 0.5, height - 1.0).clamp(0.0, height - 1.0);
+      final double fy = math
+          .min((y + 0.5) * sy - 0.5, height - 1.0)
+          .clamp(0.0, height - 1.0);
       final int y0 = fy.floor();
       final int y1 = math.min(y0 + 1, height - 1);
       final double wy = fy - y0;
@@ -48,10 +50,20 @@ class Plane {
     final Plane out = Plane.zero(width, height);
     for (int y = 1; y < height - 1; y++) {
       for (int x = 1; x < width - 1; x++) {
-        final double gx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) -
-            at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
-        final double gy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) -
-            at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+        final double gx =
+            at(x + 1, y - 1) +
+            2 * at(x + 1, y) +
+            at(x + 1, y + 1) -
+            at(x - 1, y - 1) -
+            2 * at(x - 1, y) -
+            at(x - 1, y + 1);
+        final double gy =
+            at(x - 1, y + 1) +
+            2 * at(x, y + 1) +
+            at(x + 1, y + 1) -
+            at(x - 1, y - 1) -
+            2 * at(x, y - 1) -
+            at(x + 1, y - 1);
         out.data[y * width + x] = math.sqrt(gx * gx + gy * gy);
       }
     }
@@ -96,14 +108,17 @@ class OverlayAlignment {
   /// Normalised cross-correlation of the match (0..1, higher is better).
   final double score;
 
-  OverlayAlignment copyWith({double? centerX, double? centerY, double? score}) =>
-      OverlayAlignment(
-        centerX: centerX ?? this.centerX,
-        centerY: centerY ?? this.centerY,
-        width: width,
-        mirrored: mirrored,
-        score: score ?? this.score,
-      );
+  OverlayAlignment copyWith({
+    double? centerX,
+    double? centerY,
+    double? score,
+  }) => OverlayAlignment(
+    centerX: centerX ?? this.centerX,
+    centerY: centerY ?? this.centerY,
+    width: width,
+    mirrored: mirrored,
+    score: score ?? this.score,
+  );
 
   Map<String, Object> toJson() => <String, Object>{
     'cx': centerX,
@@ -162,7 +177,10 @@ class _Integral {
   final Float64List sq;
 
   double _box(Float64List t, int x, int y, int bw, int bh) =>
-      t[(y + bh) * w + x + bw] - t[y * w + x + bw] - t[(y + bh) * w + x] + t[y * w + x];
+      t[(y + bh) * w + x + bw] -
+      t[y * w + x + bw] -
+      t[(y + bh) * w + x] +
+      t[y * w + x];
 
   (double, double) meanVar(int x, int y, int bw, int bh) {
     final double n = (bw * bh).toDouble();
@@ -195,7 +213,15 @@ Float32List? _normalised(Plane t) {
 
 /// Normalised cross-correlation of template [t] (normalised, tw x th)
 /// placed at (x, y) in [img].
-double _ncc(Plane img, _Integral integral, Float32List t, int tw, int th, int x, int y) {
+double _ncc(
+  Plane img,
+  _Integral integral,
+  Float32List t,
+  int tw,
+  int th,
+  int x,
+  int y,
+) {
   final (double _, double variance) = integral.meanVar(x, y, tw, th);
   if (variance < 1e-9) return -1;
   double dot = 0;
@@ -247,10 +273,7 @@ _Match? _search(
 
 /// Input for [calibrate], kept in plain data so it can run in an isolate.
 class CalibrationInput {
-  CalibrationInput({
-    required this.camera,
-    required this.thermal,
-  });
+  CalibrationInput({required this.camera, required this.thermal});
 
   /// Camera grey image in display orientation.
   final Plane camera;
@@ -274,8 +297,16 @@ OverlayAlignment? calibrate(CalibrationInput input) {
     return e;
   }
 
-  final Plane camCoarse = edgeMap(input.camera, 60, (60 * input.camera.height / input.camera.width).round());
-  final Plane camFine = edgeMap(input.camera, 120, (120 * input.camera.height / input.camera.width).round());
+  final Plane camCoarse = edgeMap(
+    input.camera,
+    60,
+    (60 * input.camera.height / input.camera.width).round(),
+  );
+  final Plane camFine = edgeMap(
+    input.camera,
+    120,
+    (120 * input.camera.height / input.camera.width).round(),
+  );
   final Plane thermalEdges = edgeMap(input.thermal, 64, (64 / aspect).round());
 
   _Match? best;
